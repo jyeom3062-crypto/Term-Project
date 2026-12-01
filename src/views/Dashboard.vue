@@ -163,6 +163,19 @@ async function submitRoom() {
                 <p v-if="room.pending" class="text-sm text-muted-color mt-3" role="status">
                     서버에 저장 중…
                 </p>
+                
+                <Button
+                    type="button"
+                    label="입장하기"
+                    icon="pi pi-arrow-right"
+                    class="w-full mt-5"
+                    :disabled="room.pending"
+                    @click="router.push({
+                        name: 'room',
+                        params: { roomId: room.id }
+                    })"
+                />
+                
                 <RoomInvite
                     v-if="room.ownerId === auth.currentUser?.uid"
                     :room="room"

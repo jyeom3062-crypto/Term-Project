@@ -141,3 +141,27 @@ export async function joinRoomByCode(rawCode) {
 
     return roomId;
 }
+
+export function subscribeRoom(roomId, onChange, onError) {
+    const roomRef = doc(db, 'rooms', roomId);
+
+    return onSnapshot(
+        roomRef,
+        { includeMetadataChanges: true },
+        (snapshot) => {
+            // 서버 응답을 받은 뒤 방 정보를 표시한다.
+            if (snapshot.metadata.fromCache) return;
+
+            if (!snapshot.exists()) {
+                onChange(null);
+                return;
+            }
+
+            onChange({
+                ...snapshot.data(),
+                id: snapshot.id
+            });
+        },
+        onError
+    );
+}
