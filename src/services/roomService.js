@@ -1,9 +1,13 @@
 import {
     addDoc,
+    arrayUnion,
     collection,
+    doc,
     onSnapshot,
     query,
+    runTransaction,
     serverTimestamp,
+    updateDoc,
     where
 } from 'firebase/firestore';
 
@@ -65,4 +69,75 @@ export function subscribeMyRooms(uid, onChange, onError) {
         },
         onError
     );
+}
+
+function requireUser() {
+    const user = auth.currentUser;
+
+    if (!user) {
+        throw new Error('로그인이 필요합니다.');
+    }
+
+    return user;
+}
+
+function generateInviteToken() {
+    const bytes = crypto.getRandomValues(new Uint8Array(12));
+
+    return Array.from(bytes, (byte) =>
+        byte.toString(16).padStart(2, '0')
+    ).join('').toUpperCase();
+}
+
+export async function issueRoomInvite(roomId) {
+    const user = requireUser();
+    const roomRef = doc(db, 'rooms', roomId);
+    const newToken = generateInviteToken();
+
+    return runTransaction(db, async (transaction) => {
+        const snapshot = await transaction.get(roomRef);
+
+        if (!snapshot.exists()) {
+            throw new Error('방을 찾을 수 없습니다.');
+        }
+
+        const room = snapshot.data();
+
+        if (room.ownerId !== user.uid) {
+            throw new Error('방장만 초대 코드를 발급할 수 있습니다.');
+        }
+
+        if (room.inviteToken) {
+            return `${roomId}.${room.inviteToken}`;
+        }
+
+        transaction.update(roomRef, {
+            inviteToken: newToken
+        });
+
+        return `${roomId}.${newToken}`;
+    });
+}
+
+export async function joinRoomByCode(rawCode) {
+    const user = requireUser();
+    const code = rawCode.trim();
+
+    const matched = code.match(
+        /^([A-Za-z0-9]{20})\.([A-Fa-f0-9]{24})$/
+    );
+
+    if (!matched) {
+        throw new Error('초대 코드 전체를 정확히 붙여 넣어 주세요.');
+    }
+
+    const roomId = matched[1];
+    const token = matched[2].toUpperCase();
+
+    await updateDoc(doc(db, 'rooms', roomId), {
+        memberIds: arrayUnion(user.uid),
+        joinProof: `${user.uid}:${token}`
+    });
+
+    return roomId;
 }

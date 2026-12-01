@@ -27,14 +27,44 @@ service cloud.firestore {
                 && data.createdAt == request.time;
         }
 
-        match /rooms/{roomId} {
+                match /rooms/{roomId} {
+            function canIssueInvite() {
+                return resource.data.ownerId == request.auth.uid
+                    && !resource.data.keys().hasAny(['inviteToken'])
+                    && request.resource.data.diff(resource.data)
+                        .affectedKeys().hasOnly(['inviteToken'])
+                    && request.resource.data.inviteToken is string
+                    && request.resource.data.inviteToken.matches('^[A-F0-9]{24}$');
+            }
+
+            function canJoinWithInvite() {
+                let before = resource.data;
+                let after = request.resource.data;
+
+                let expectedMembers = request.auth.uid in before.memberIds
+                    ? before.memberIds
+                    : before.memberIds.concat([request.auth.uid]);
+
+                return before.keys().hasAll(['inviteToken'])
+                    && after.keys().hasAll(['joinProof'])
+                    && after.diff(before).affectedKeys()
+                        .hasOnly(['memberIds', 'joinProof'])
+                    && after.joinProof is string
+                    && after.joinProof ==
+                        request.auth.uid + ':' + before.inviteToken
+                    && after.memberIds == expectedMembers;
+            }
+
             allow create: if signedIn()
                 && validRoom(request.resource.data);
 
             allow read: if signedIn()
                 && request.auth.uid in resource.data.memberIds;
 
-            allow update, delete: if false;
+            allow update: if signedIn()
+                && (canIssueInvite() || canJoinWithInvite());
+
+            allow delete: if false;
         }
     }
 }

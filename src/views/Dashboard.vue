@@ -2,6 +2,8 @@
 import { onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { onAuthStateChanged } from 'firebase/auth';
+import RoomInvite from '@/components/rooms/RoomInvite.vue';
+import JoinRoomButton from '@/components/rooms/JoinRoomButton.vue';
 
 import { auth } from '@/firebase';
 import { createRoom, subscribeMyRooms } from '@/services/roomService';
@@ -112,13 +114,7 @@ async function submitRoom() {
                         icon="pi pi-plus"
                         @click="openCreateDialog"
                     />
-                    <Button
-                        label="코드로 참가"
-                        icon="pi pi-sign-in"
-                        severity="secondary"
-                        outlined
-                        disabled
-                    />
+                    <JoinRoomButton :rooms="rooms" />
                 </div>
             </div>
         </section>
@@ -167,6 +163,10 @@ async function submitRoom() {
                 <p v-if="room.pending" class="text-sm text-muted-color mt-3" role="status">
                     서버에 저장 중…
                 </p>
+                <RoomInvite
+                    v-if="room.ownerId === auth.currentUser?.uid"
+                    :room="room"
+                />
             </article>
         </section>
 
