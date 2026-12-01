@@ -1,8 +1,32 @@
 <script setup>
+import { ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { signOut } from 'firebase/auth';
+import { auth } from '@/firebase';
 import { useLayout } from '@/layout/composables/layout';
 import AppConfigurator from './AppConfigurator.vue';
 
 const { toggleMenu, toggleDarkMode, isDarkTheme } = useLayout();
+
+const router = useRouter();
+const loggingOut = ref(false);
+const logoutError = ref('');
+
+async function logout() {
+    if (loggingOut.value) return;
+
+    loggingOut.value = true;
+    logoutError.value = '';
+
+    try {
+        await signOut(auth);
+        await router.replace('/auth/login');
+    } catch {
+        logoutError.value = '로그아웃하지 못했습니다. 다시 시도해 주세요.';
+    } finally {
+        loggingOut.value = false;
+    }
+}
 </script>
 
 <template>
@@ -68,10 +92,24 @@ const { toggleMenu, toggleDarkMode, isDarkTheme } = useLayout();
                         <i class="pi pi-inbox"></i>
                         <span>Messages</span>
                     </button>
-                    <button type="button" class="layout-topbar-action">
-                        <i class="pi pi-user"></i>
-                        <span>Profile</span>
+                    <button
+                        type="button"
+                        class="layout-topbar-action"
+                        aria-label="로그아웃"
+                        title="로그아웃"
+                        :disabled="loggingOut"
+                        @click="logout"
+                    >
+                        <i
+                            :class="loggingOut ? 'pi pi-spin pi-spinner' : 'pi pi-sign-out'"
+                            aria-hidden="true"
+                        ></i>
+                        <span>로그아웃</span>
                     </button>
+
+                    <p v-if="logoutError" role="alert" class="text-red-600">
+                        {{ logoutError }}
+                    </p>
                 </div>
             </div>
         </div>
