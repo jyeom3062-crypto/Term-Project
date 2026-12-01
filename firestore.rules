@@ -1,0 +1,40 @@
+rules_version = '2';
+
+service cloud.firestore {
+    match /databases/{database}/documents {
+        function signedIn() {
+            return request.auth != null;
+        }
+
+        function validRoom(data) {
+            return data.keys().hasAll([
+                    'name', 'destination', 'ownerId', 'memberIds', 'createdAt'
+                ])
+                && data.keys().hasOnly([
+                    'name', 'destination', 'ownerId', 'memberIds', 'createdAt'
+                ])
+                && data.name is string
+                && data.name.size() >= 1
+                && data.name.size() <= 50
+                && data.name.matches('.*\\S.*')
+                && data.destination is string
+                && data.destination.size() >= 1
+                && data.destination.size() <= 50
+                && data.destination.matches('.*\\S.*')
+                && data.ownerId == request.auth.uid
+                && data.memberIds == [request.auth.uid]
+                && data.createdAt is timestamp
+                && data.createdAt == request.time;
+        }
+
+        match /rooms/{roomId} {
+            allow create: if signedIn()
+                && validRoom(request.resource.data);
+
+            allow read: if signedIn()
+                && request.auth.uid in resource.data.memberIds;
+
+            allow update, delete: if false;
+        }
+    }
+}
