@@ -1,0 +1,285 @@
+<script setup>
+import {
+    createSchedule,
+    subscribeSchedules
+} from '@/services/scheduleService';
+import { reactive, ref, watch } from 'vue';
+
+const props = defineProps({
+    roomId: {
+        type: String,
+        required: true
+    }
+});
+
+const schedules = ref([]);
+const loading = ref(true);
+const listError = ref('');
+const retryCount = ref(0);
+
+const saving = ref(false);
+const saveError = ref('');
+const successMessage = ref('');
+
+const form = reactive({
+    title: '',
+    date: '',
+    time: '',
+    place: '',
+    note: ''
+});
+
+watch(
+    [() => props.roomId, retryCount],
+    ([roomId], oldValues, onCleanup) => {
+        schedules.value = [];
+        loading.value = true;
+        listError.value = '';
+
+        let active = true;
+
+        const unsubscribe = subscribeSchedules(
+            roomId,
+            (result) => {
+                if (!active) return;
+
+                schedules.value = result;
+                loading.value = false;
+                listError.value = '';
+            },
+            (error) => {
+                if (!active) return;
+
+                schedules.value = [];
+                loading.value = false;
+
+                listError.value = error.code === 'permission-denied'
+                    ? '일정을 조회할 권한이 없습니다. 방 참여 여부와 Firestore 규칙을 확인해 주세요.'
+                    : '일정을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.';
+
+                console.error('일정 조회 실패:', error.code);
+            }
+        );
+
+        onCleanup(() => {
+            active = false;
+            unsubscribe();
+        });
+    },
+    { immediate: true }
+);
+
+async function submitSchedule() {
+    if (saving.value) return;
+
+    saving.value = true;
+    saveError.value = '';
+    successMessage.value = '';
+
+    try {
+        await createSchedule(props.roomId, { ...form });
+
+        // 같은 날짜에 연속해서 일정을 추가하기 편하도록 날짜는 유지한다.
+        form.title = '';
+        form.time = '';
+        form.place = '';
+        form.note = '';
+
+        successMessage.value = '일정을 저장했습니다.';
+    } catch (error) {
+        if (error.code === 'permission-denied') {
+            saveError.value =
+                '일정을 저장할 권한이 없습니다. 방 참여 여부와 Firestore 규칙을 확인해 주세요.';
+        } else if (error.code) {
+            saveError.value =
+                '저장하지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.';
+        } else {
+            saveError.value = error.message;
+        }
+
+        console.error('일정 저장 실패:', error.code ?? error.message);
+    } finally {
+        saving.value = false;
+    }
+}
+</script>
+
+<template>
+    <div class="pt-4">
+        <div class="mb-6">
+            <h2 class="text-xl font-semibold mb-2">여행 일정표</h2>
+            <p class="text-muted-color">
+                참여자 모두 일정을 추가할 수 있어요. 날짜와 시간순으로 표시됩니다.
+            </p>
+        </div>
+
+        <form
+            class="border border-surface rounded-xl p-5 mb-6"
+            @submit.prevent="submitSchedule"
+        >
+            <h3 class="font-semibold mb-4">일정 추가</h3>
+
+            <fieldset :disabled="saving" class="border-0 p-0 m-0 min-w-0">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="md:col-span-2">
+                        <label for="schedule-title" class="block mb-2">
+                            일정 제목 *
+                        </label>
+                        <InputText
+                            id="schedule-title"
+                            v-model="form.title"
+                            class="w-full"
+                            placeholder="예: 센소지 둘러보기"
+                            maxlength="80"
+                            required
+                        />
+                    </div>
+
+                    <div>
+                        <label for="schedule-date" class="block mb-2">
+                            날짜 *
+                        </label>
+                        <input
+                            id="schedule-date"
+                            v-model="form.date"
+                            type="date"
+                            min="1000-01-01"
+                            max="9999-12-31"
+                            class="w-full rounded-md border border-surface bg-surface-0 dark:bg-surface-950 text-color px-3 py-2"
+                            required
+                        />
+                    </div>
+
+                    <div>
+                        <label for="schedule-time" class="block mb-2">
+                            시간 *
+                        </label>
+                        <input
+                            id="schedule-time"
+                            v-model="form.time"
+                            type="time"
+                            step="60"
+                            class="w-full rounded-md border border-surface bg-surface-0 dark:bg-surface-950 text-color px-3 py-2"
+                            required
+                        />
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label for="schedule-place" class="block mb-2">
+                            장소
+                        </label>
+                        <InputText
+                            id="schedule-place"
+                            v-model="form.place"
+                            class="w-full"
+                            placeholder="예: 아사쿠사 센소지"
+                            maxlength="100"
+                        />
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label for="schedule-note" class="block mb-2">
+                            메모
+                        </label>
+                        <textarea
+                            id="schedule-note"
+                            v-model="form.note"
+                            rows="3"
+                            maxlength="1000"
+                            placeholder="이동 방법이나 준비할 내용을 적어 주세요."
+                            class="w-full rounded-md border border-surface bg-surface-0 dark:bg-surface-950 text-color px-3 py-2"
+                        ></textarea>
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <Button
+                        type="submit"
+                        label="일정 저장"
+                        icon="pi pi-plus"
+                        :loading="saving"
+                        :disabled="saving || loading || !!listError"
+                    />
+                </div>
+            </fieldset>
+
+            <p v-if="saving" role="status" class="text-muted-color mt-3">
+                서버에 저장하는 중입니다. 오래 걸리면 인터넷 연결을 확인해 주세요.
+            </p>
+
+            <p v-if="saveError" role="alert" class="text-red-500 mt-3">
+                {{ saveError }}
+            </p>
+
+            <p v-if="successMessage" role="status" class="text-primary mt-3">
+                {{ successMessage }}
+            </p>
+        </form>
+
+        <div v-if="loading" class="text-center py-8" role="status">
+            <i class="pi pi-spin pi-spinner mr-2" aria-hidden="true"></i>
+            일정을 불러오는 중입니다.
+            <p class="text-muted-color text-sm mt-2">
+                오래 걸리면 인터넷 연결을 확인해 주세요.
+            </p>
+        </div>
+
+        <div v-else-if="listError" class="text-center py-8">
+            <p role="alert" class="text-red-500 mb-4">
+                {{ listError }}
+            </p>
+            <Button
+                label="다시 시도"
+                icon="pi pi-refresh"
+                severity="secondary"
+                @click="retryCount += 1"
+            />
+        </div>
+
+        <div
+            v-else-if="schedules.length === 0"
+            class="text-center py-10 text-muted-color"
+        >
+            아직 등록된 일정이 없습니다. 첫 일정을 추가해 보세요.
+        </div>
+
+        <ol v-else class="list-none p-0 m-0 flex flex-col gap-4">
+            <li
+                v-for="schedule in schedules"
+                :key="schedule.id"
+                class="border border-surface rounded-xl p-5"
+            >
+                <div class="flex flex-wrap items-center gap-3 mb-3">
+                    <span class="font-semibold text-primary">
+                        {{ schedule.date }} · {{ schedule.time }}
+                    </span>
+                    <span
+                        v-if="schedule.pending"
+                        class="text-sm text-muted-color"
+                    >
+                        저장 중
+                    </span>
+                </div>
+
+                <h3 class="text-lg font-semibold break-words">
+                    {{ schedule.title }}
+                </h3>
+
+                <p
+                    v-if="schedule.place"
+                    class="text-muted-color mt-2 break-words"
+                >
+                    <i class="pi pi-map-marker mr-2" aria-hidden="true"></i>
+                    {{ schedule.place }}
+                </p>
+
+                <p
+                    v-if="schedule.note"
+                    class="mt-3 whitespace-pre-wrap break-words"
+                >
+                    {{ schedule.note }}
+                </p>
+            </li>
+        </ol>
+    </div>
+</template>

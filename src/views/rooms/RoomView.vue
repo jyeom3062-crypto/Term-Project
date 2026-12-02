@@ -1,8 +1,9 @@
 <script setup>
+import { onAuthStateChanged } from 'firebase/auth';
 import { onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { onAuthStateChanged } from 'firebase/auth';
 
+import RoomSchedule from '@/components/rooms/RoomSchedule.vue';
 import { auth } from '@/firebase';
 import { subscribeRoom } from '@/services/roomService';
 
@@ -199,23 +200,7 @@ function retry() {
 
                     <TabPanels>
                         <TabPanel value="schedule">
-                            <div class="text-center py-12">
-                                <i
-                                    class="pi pi-calendar text-4xl text-primary mb-5"
-                                    aria-hidden="true"
-                                ></i>
-                                <h2 class="text-xl font-semibold mb-3">
-                                    여행 일정표
-                                </h2>
-                                <p class="text-muted-color mb-6">
-                                    날짜별로 방문할 장소와 시간을 함께 정리해 보세요.
-                                </p>
-                                <Button
-                                    label="일정 추가"
-                                    icon="pi pi-plus"
-                                    disabled
-                                />
-                            </div>
+                            <RoomSchedule :key="room.id" :room-id="room.id" />
                         </TabPanel>
 
                         <TabPanel value="posts">
