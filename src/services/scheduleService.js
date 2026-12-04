@@ -1,11 +1,21 @@
 import {
     addDoc,
     collection,
+    doc,
     onSnapshot,
+    runTransaction,
     serverTimestamp
 } from 'firebase/firestore';
 
 import { auth, db } from '@/firebase';
+
+function requireUser() {
+    if (!auth.currentUser) {
+        throw new Error('로그인이 필요합니다.');
+    }
+
+    return auth.currentUser;
+}
 
 function validateDate(value) {
     if (!/^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$/.test(value)) {
@@ -18,13 +28,7 @@ function validateDate(value) {
         && parsed.toISOString().slice(0, 10) === value;
 }
 
-export async function createSchedule(roomId, input) {
-    const user = auth.currentUser;
-
-    if (!user) {
-        throw new Error('로그인이 필요합니다.');
-    }
-
+function validatedInput(input) {
     const title = input.title.trim();
     const date = input.date;
     const time = input.time;
@@ -51,20 +55,98 @@ export async function createSchedule(roomId, input) {
         throw new Error('메모는 1,000자 이내로 입력해 주세요.');
     }
 
+    return { title, date, time, place, note };
+}
+
+function scheduleError(code, message) {
+    const error = new Error(message);
+    error.code = code;
+    return error;
+}
+
+function assertVersion(snapshot, expectedVersion) {
+    if (!snapshot.exists()) {
+        throw scheduleError(
+            'schedule/deleted',
+            '이미 삭제된 일정입니다.'
+        );
+    }
+
+    const version = snapshot.data().version ?? 0;
+
+    if (
+        !Number.isSafeInteger(expectedVersion)
+        || expectedVersion < 0
+        || version !== expectedVersion
+    ) {
+        throw scheduleError(
+            'schedule/conflict',
+            '다른 참여자가 일정을 변경했습니다. 최신 내용을 확인해 주세요.'
+        );
+    }
+}
+
+export async function createSchedule(roomId, input) {
+    const user = requireUser();
+    const fields = validatedInput(input);
+
     const result = await addDoc(
         collection(db, 'rooms', roomId, 'schedules'),
         {
-            title,
-            date,
-            time,
-            place,
-            note,
+            ...fields,
             createdBy: user.uid,
-            createdAt: serverTimestamp()
+            createdAt: serverTimestamp(),
+            updatedBy: user.uid,
+            updatedAt: serverTimestamp(),
+            version: 1
         }
     );
 
     return result.id;
+}
+
+export async function updateSchedule(
+    roomId,
+    scheduleId,
+    input,
+    expectedVersion
+) {
+    const user = requireUser();
+    const fields = validatedInput(input);
+    const reference = doc(db, 'rooms', roomId, 'schedules', scheduleId);
+
+    await runTransaction(db, async (transaction) => {
+        const snapshot = await transaction.get(reference);
+
+        // 재시도되더라도 수정창을 처음 열었던 버전과 비교한다.
+        assertVersion(snapshot, expectedVersion);
+
+        transaction.update(reference, {
+            ...fields,
+            updatedBy: user.uid,
+            updatedAt: serverTimestamp(),
+            version: expectedVersion + 1
+        });
+    });
+}
+
+export async function deleteSchedule(
+    roomId,
+    scheduleId,
+    expectedVersion
+) {
+    requireUser();
+
+    const reference = doc(db, 'rooms', roomId, 'schedules', scheduleId);
+
+    await runTransaction(db, async (transaction) => {
+        const snapshot = await transaction.get(reference);
+
+        // 삭제 확인창을 연 이후 변경된 일정도 바로 삭제하지 않는다.
+        assertVersion(snapshot, expectedVersion);
+
+        transaction.delete(reference);
+    });
 }
 
 export function subscribeSchedules(roomId, onChange, onError) {
@@ -72,7 +154,6 @@ export function subscribeSchedules(roomId, onChange, onError) {
         collection(db, 'rooms', roomId, 'schedules'),
         { includeMetadataChanges: true },
         (snapshot) => {
-            // 서버에서 접근 권한을 확인한 결과부터 표시한다.
             if (snapshot.metadata.fromCache) return;
 
             const schedules = snapshot.docs.map((document) => ({

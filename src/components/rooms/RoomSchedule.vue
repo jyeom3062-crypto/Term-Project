@@ -4,6 +4,7 @@ import {
     subscribeSchedules
 } from '@/services/scheduleService';
 import { reactive, ref, watch } from 'vue';
+import ScheduleActions from '@/components/rooms/ScheduleActions.vue';
 
 const props = defineProps({
     roomId: {
@@ -13,6 +14,7 @@ const props = defineProps({
 });
 
 const schedules = ref([]);
+const scheduleActions = ref(null);
 const loading = ref(true);
 const listError = ref('');
 const retryCount = ref(0);
@@ -279,7 +281,32 @@ async function submitSchedule() {
                 >
                     {{ schedule.note }}
                 </p>
+                <div class="flex justify-end gap-2 mt-4">
+                    <Button
+                        type="button"
+                        label="수정"
+                        icon="pi pi-pencil"
+                        severity="secondary"
+                        outlined
+                        :disabled="saving || schedule.pending"
+                        @click="scheduleActions.open('edit', schedule)"
+                    />
+                    <Button
+                        type="button"
+                        label="삭제"
+                        icon="pi pi-trash"
+                        severity="danger"
+                        outlined
+                        :disabled="saving || schedule.pending"
+                        @click="scheduleActions.open('delete', schedule)"
+                    />
+                </div>    
             </li>
         </ol>
+        <ScheduleActions
+            ref="scheduleActions"
+            :room-id="roomId"
+            @completed="successMessage = $event"
+        />
     </div>
 </template>
