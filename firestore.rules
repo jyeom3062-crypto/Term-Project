@@ -27,6 +27,51 @@ service cloud.firestore {
                 && data.createdAt == request.time;
         }
 
+        match /rooms/{roomId}/posts/{postId} {
+            function isRoomMember() {
+                return signedIn()
+                    && exists(
+                        /databases/$(database)/documents/rooms/$(roomId)
+                    )
+                    && request.auth.uid in get(
+                        /databases/$(database)/documents/rooms/$(roomId)
+                    ).data.memberIds;
+            }
+
+            function validPost(data) {
+                return data.keys().hasAll([
+                        'title', 'content', 'category',
+                        'createdBy', 'createdAt'
+                    ])
+                    && data.keys().hasOnly([
+                        'title', 'content', 'category',
+                        'createdBy', 'createdAt'
+                    ])
+                    && data.title is string
+                    && data.title.size() >= 1
+                    && data.title.size() <= 100
+                    && data.title.matches('.*\\S.*')
+                    && data.content is string
+                    && data.content.size() >= 1
+                    && data.content.size() <= 5000
+                    && data.content.matches('[\\s\\S]*\\S[\\s\\S]*')
+                    && data.category is string
+                    && data.category in [
+                        'place', 'food', 'stay', 'transport', 'other'
+                    ]
+                    && data.createdBy == request.auth.uid
+                    && data.createdAt is timestamp
+                    && data.createdAt == request.time;
+            }
+
+            allow read: if isRoomMember();
+
+            allow create: if isRoomMember()
+                && validPost(request.resource.data);
+
+            allow update, delete: if false;
+        }
+
         match /rooms/{roomId}/schedules/{scheduleId} {
             function isRoomMember() {
                 return signedIn()
