@@ -27,6 +27,44 @@ service cloud.firestore {
                 && data.createdAt == request.time;
         }
 
+        match /rooms/{roomId}/posts/{postId}/comments/{commentId} {
+            function canAccessComments() {
+                return signedIn()
+                    && exists(
+                        /databases/$(database)/documents/rooms/$(roomId)
+                    )
+                    && request.auth.uid in get(
+                        /databases/$(database)/documents/rooms/$(roomId)
+                    ).data.memberIds
+                    && exists(
+                        /databases/$(database)/documents/rooms/$(roomId)/posts/$(postId)
+                    );
+            }
+
+            function validComment(data) {
+                return data.keys().hasAll([
+                        'content', 'createdBy', 'createdAt'
+                    ])
+                    && data.keys().hasOnly([
+                        'content', 'createdBy', 'createdAt'
+                    ])
+                    && data.content is string
+                    && data.content.size() >= 1
+                    && data.content.size() <= 1000
+                    && data.content.matches('[\\s\\S]*\\S[\\s\\S]*')
+                    && data.createdBy == request.auth.uid
+                    && data.createdAt is timestamp
+                    && data.createdAt == request.time;
+            }
+
+            allow read: if canAccessComments();
+
+            allow create: if canAccessComments()
+                && validComment(request.resource.data);
+
+            allow update, delete: if false;
+        }
+
         match /rooms/{roomId}/posts/{postId} {
             function isRoomMember() {
                 return signedIn()

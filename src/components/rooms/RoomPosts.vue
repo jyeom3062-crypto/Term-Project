@@ -6,6 +6,7 @@ import {
     subscribePosts
 } from '@/services/postService';
 import PostActions from '@/components/rooms/PostActions.vue';
+import PostComments from '@/components/rooms/PostComments.vue';
 
 const props = defineProps({
     roomId: {
@@ -299,6 +300,11 @@ function onPostCompleted(message) {
                             @click="postActions.open('delete', post)"
                         />
                     </div>
+                    <PostComments
+                        :room-id="roomId"
+                        :post-id="post.id"
+                        :current-uid="currentUid"
+                    />
                 </article>
             </div>
         </section>
