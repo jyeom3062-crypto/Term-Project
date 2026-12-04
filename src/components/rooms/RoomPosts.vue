@@ -5,6 +5,7 @@ import {
     createPost,
     subscribePosts
 } from '@/services/postService';
+import PostActions from '@/components/rooms/PostActions.vue';
 
 const props = defineProps({
     roomId: {
@@ -18,6 +19,7 @@ const props = defineProps({
 });
 
 const posts = ref([]);
+const postActions = ref(null);
 const loading = ref(true);
 const listError = ref('');
 const retryCount = ref(0);
@@ -112,6 +114,12 @@ function formatCreatedAt(value) {
         ? value.toDate().toLocaleString('ko-KR')
         : '시간 확인 중';
 }
+
+function onPostCompleted(message) {
+    saveError.value = '';
+    successMessage.value = message;
+}
+
 </script>
 
 <template>
@@ -267,8 +275,37 @@ function formatCreatedAt(value) {
                     <p class="mt-3 whitespace-pre-wrap break-words">
                         {{ post.content }}
                     </p>
+
+                    <div
+                        v-if="post.createdBy === currentUid"
+                        class="flex justify-end gap-2 mt-4"
+>
+                        <Button
+                            type="button"
+                            label="수정"
+                            icon="pi pi-pencil"
+                            severity="secondary"
+                            outlined
+                            :disabled="saving || post.pending"
+                            @click="postActions.open('edit', post)"
+                        />
+                        <Button
+                            type="button"
+                            label="삭제"
+                            icon="pi pi-trash"
+                            severity="danger"
+                            outlined
+                            :disabled="saving || post.pending"
+                            @click="postActions.open('delete', post)"
+                        />
+                    </div>
                 </article>
             </div>
         </section>
+        <PostActions
+            ref="postActions"
+            :room-id="roomId"
+            @completed="onPostCompleted"
+        />
     </div>
 </template>

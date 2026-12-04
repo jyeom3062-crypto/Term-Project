@@ -41,11 +41,11 @@ service cloud.firestore {
             function validPost(data) {
                 return data.keys().hasAll([
                         'title', 'content', 'category',
-                        'createdBy', 'createdAt'
+                        'createdBy', 'createdAt', 'updatedAt', 'version'
                     ])
                     && data.keys().hasOnly([
                         'title', 'content', 'category',
-                        'createdBy', 'createdAt'
+                        'createdBy', 'createdAt', 'updatedAt', 'version'
                     ])
                     && data.title is string
                     && data.title.size() >= 1
@@ -61,15 +61,34 @@ service cloud.firestore {
                     ]
                     && data.createdBy == request.auth.uid
                     && data.createdAt is timestamp
-                    && data.createdAt == request.time;
+                    && data.updatedAt is timestamp
+                    && data.updatedAt == request.time
+                    && data.version is int
+                    && data.version >= 1;
             }
 
             allow read: if isRoomMember();
 
             allow create: if isRoomMember()
-                && validPost(request.resource.data);
+                && validPost(request.resource.data)
+                && request.resource.data.createdAt == request.time
+                && request.resource.data.version == 1;
 
-            allow update, delete: if false;
+            allow update: if isRoomMember()
+                && resource.data.createdBy == request.auth.uid
+                && validPost(request.resource.data)
+                && request.resource.data.createdBy == resource.data.createdBy
+                && request.resource.data.createdAt == resource.data.createdAt
+                && request.resource.data.diff(resource.data)
+                    .affectedKeys().hasOnly([
+                        'title', 'content', 'category',
+                        'updatedAt', 'version'
+                    ])
+                && request.resource.data.version
+                    == resource.data.get('version', 0) + 1;
+
+            allow delete: if isRoomMember()
+                && resource.data.createdBy == request.auth.uid;
         }
 
         match /rooms/{roomId}/schedules/{scheduleId} {
