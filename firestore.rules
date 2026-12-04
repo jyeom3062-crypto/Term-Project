@@ -41,11 +41,13 @@ service cloud.firestore {
             function validSchedule(data) {
                 return data.keys().hasAll([
                         'title', 'date', 'time', 'place', 'note',
-                        'createdBy', 'createdAt'
+                        'createdBy', 'createdAt',
+                        'updatedBy', 'updatedAt', 'version'
                     ])
                     && data.keys().hasOnly([
                         'title', 'date', 'time', 'place', 'note',
-                        'createdBy', 'createdAt'
+                        'createdBy', 'createdAt',
+                        'updatedBy', 'updatedAt', 'version'
                     ])
                     && data.title is string
                     && data.title.size() >= 1
@@ -63,18 +65,37 @@ service cloud.firestore {
                     && data.place.size() <= 100
                     && data.note is string
                     && data.note.size() <= 1000
-                    && data.createdBy == request.auth.uid
+                    && data.createdBy is string
                     && data.createdAt is timestamp
-                    && data.createdAt == request.time;
+                    && data.updatedBy == request.auth.uid
+                    && data.updatedAt is timestamp
+                    && data.updatedAt == request.time
+                    && data.version is int
+                    && data.version >= 1;
             }
 
             allow read: if isRoomMember();
 
             allow create: if isRoomMember()
-                && validSchedule(request.resource.data);
+                && validSchedule(request.resource.data)
+                && request.resource.data.createdBy == request.auth.uid
+                && request.resource.data.createdAt == request.time
+                && request.resource.data.version == 1;
 
-            allow update, delete: if false;
-        }
+            allow update: if isRoomMember()
+                && validSchedule(request.resource.data)
+                && request.resource.data.createdBy == resource.data.createdBy
+                && request.resource.data.createdAt == resource.data.createdAt
+                && request.resource.data.diff(resource.data)
+                    .affectedKeys().hasOnly([
+                        'title', 'date', 'time', 'place', 'note',
+                        'updatedBy', 'updatedAt', 'version'
+                    ])
+                && request.resource.data.version
+                    == resource.data.get('version', 0) + 1;
+
+            allow delete: if isRoomMember();
+        }            
 
         match /rooms/{roomId} {
             function canIssueInvite() {
