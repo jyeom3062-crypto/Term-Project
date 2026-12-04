@@ -1,10 +1,12 @@
 import {
     addDoc,
     collection,
+    doc,
     limit,
     onSnapshot,
     orderBy,
     query,
+    runTransaction,
     serverTimestamp
 } from 'firebase/firestore';
 
@@ -18,13 +20,15 @@ export const POST_CATEGORIES = Object.freeze({
     other: '기타'
 });
 
-export async function createPost(roomId, input) {
-    const user = auth.currentUser;
-
-    if (!user) {
+function requireUser() {
+    if (!auth.currentUser) {
         throw new Error('로그인이 필요합니다.');
     }
 
+    return auth.currentUser;
+}
+
+function validatedInput(input) {
     const title = input.title.trim();
     const content = input.content.trim();
     const category = input.category;
@@ -41,18 +45,96 @@ export async function createPost(roomId, input) {
         throw new Error('올바른 분류를 선택해 주세요.');
     }
 
+    return { title, content, category };
+}
+
+function postError(code, message) {
+    const error = new Error(message);
+    error.code = code;
+    return error;
+}
+
+function assertEditable(snapshot, uid, expectedVersion) {
+    if (!snapshot.exists()) {
+        throw postError(
+            'post/deleted',
+            '이미 삭제된 게시글입니다.'
+        );
+    }
+
+    const post = snapshot.data();
+
+    if (post.createdBy !== uid) {
+        throw postError(
+            'post/forbidden',
+            '작성자만 수정하거나 삭제할 수 있습니다.'
+        );
+    }
+
+    if (
+        !Number.isSafeInteger(expectedVersion)
+        || expectedVersion < 0
+        || (post.version ?? 0) !== expectedVersion
+    ) {
+        throw postError(
+            'post/conflict',
+            '다른 창에서 게시글이 변경되었습니다. 최신 내용을 확인해 주세요.'
+        );
+    }
+}
+
+export async function createPost(roomId, input) {
+    const user = requireUser();
+    const fields = validatedInput(input);
+
     const result = await addDoc(
         collection(db, 'rooms', roomId, 'posts'),
         {
-            title,
-            content,
-            category,
+            ...fields,
             createdBy: user.uid,
-            createdAt: serverTimestamp()
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+            version: 1
         }
     );
 
     return result.id;
+}
+
+export async function updatePost(
+    roomId,
+    postId,
+    input,
+    expectedVersion
+) {
+    const user = requireUser();
+    const fields = validatedInput(input);
+    const reference = doc(db, 'rooms', roomId, 'posts', postId);
+
+    await runTransaction(db, async (transaction) => {
+        const snapshot = await transaction.get(reference);
+
+        assertEditable(snapshot, user.uid, expectedVersion);
+
+        transaction.update(reference, {
+            ...fields,
+            updatedAt: serverTimestamp(),
+            version: expectedVersion + 1
+        });
+    });
+}
+
+export async function deletePost(roomId, postId, expectedVersion) {
+    const user = requireUser();
+    const reference = doc(db, 'rooms', roomId, 'posts', postId);
+
+    await runTransaction(db, async (transaction) => {
+        const snapshot = await transaction.get(reference);
+
+        assertEditable(snapshot, user.uid, expectedVersion);
+
+        transaction.delete(reference);
+    });
 }
 
 export function subscribePosts(roomId, onChange, onError) {
@@ -66,7 +148,6 @@ export function subscribePosts(roomId, onChange, onError) {
         postsQuery,
         { includeMetadataChanges: true },
         (snapshot) => {
-            // 서버 응답으로 접근 권한을 확인한 뒤 표시한다.
             if (snapshot.metadata.fromCache) return;
 
             const posts = snapshot.docs.map((document) => ({
