@@ -1,0 +1,274 @@
+<script setup>
+import { reactive, ref, watch } from 'vue';
+import {
+    POST_CATEGORIES,
+    createPost,
+    subscribePosts
+} from '@/services/postService';
+
+const props = defineProps({
+    roomId: {
+        type: String,
+        required: true
+    },
+    currentUid: {
+        type: String,
+        required: true
+    }
+});
+
+const posts = ref([]);
+const loading = ref(true);
+const listError = ref('');
+const retryCount = ref(0);
+
+const saving = ref(false);
+const saveError = ref('');
+const successMessage = ref('');
+
+const form = reactive({
+    category: 'other',
+    title: '',
+    content: ''
+});
+
+const inputClass =
+    'w-full rounded-md border border-surface bg-surface-0 dark:bg-surface-950 text-color px-3 py-2';
+
+watch(
+    [() => props.roomId, () => props.currentUid, retryCount],
+    ([roomId], oldValues, onCleanup) => {
+        posts.value = [];
+        loading.value = true;
+        listError.value = '';
+
+        let active = true;
+
+        const unsubscribe = subscribePosts(
+            roomId,
+            (result) => {
+                if (!active) return;
+
+                posts.value = result;
+                loading.value = false;
+                listError.value = '';
+            },
+            (error) => {
+                if (!active) return;
+
+                posts.value = [];
+                loading.value = false;
+
+                listError.value = error.code === 'permission-denied'
+                    ? '게시글을 조회할 권한이 없습니다. 방 참여 여부와 Firestore 규칙을 확인해 주세요.'
+                    : '게시글을 불러오지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.';
+
+                console.error('게시글 조회 실패:', error.code);
+            }
+        );
+
+        onCleanup(() => {
+            active = false;
+            unsubscribe();
+        });
+    },
+    { immediate: true }
+);
+
+async function submitPost() {
+    if (saving.value || loading.value || listError.value) return;
+
+    saving.value = true;
+    saveError.value = '';
+    successMessage.value = '';
+
+    try {
+        await createPost(props.roomId, { ...form });
+
+        form.title = '';
+        form.content = '';
+        form.category = 'other';
+
+        successMessage.value = '게시글을 등록했습니다.';
+    } catch (error) {
+        if (error.code === 'permission-denied') {
+            saveError.value =
+                '게시글을 등록할 권한이 없습니다. 방 참여 여부와 Firestore 규칙을 확인해 주세요.';
+        } else if (error.code) {
+            saveError.value =
+                '등록하지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.';
+        } else {
+            saveError.value = error.message;
+        }
+
+        console.error('게시글 등록 실패:', error.code ?? error.message);
+    } finally {
+        saving.value = false;
+    }
+}
+
+function formatCreatedAt(value) {
+    return value?.toDate
+        ? value.toDate().toLocaleString('ko-KR')
+        : '시간 확인 중';
+}
+</script>
+
+<template>
+    <div class="pt-4">
+        <div class="mb-6">
+            <h2 class="text-xl font-semibold mb-2">여행 게시판</h2>
+            <p class="text-muted-color">
+                가고 싶은 장소와 여행 정보를 함께 공유해 보세요.
+            </p>
+        </div>
+
+        <form
+            class="border border-surface rounded-xl p-5 mb-6"
+            @submit.prevent="submitPost"
+        >
+            <h3 class="font-semibold mb-4">글 작성</h3>
+
+            <fieldset :disabled="saving" class="border-0 p-0 m-0 min-w-0">
+                <div class="flex flex-col gap-4">
+                    <div>
+                        <label for="post-category" class="block mb-2">
+                            분류
+                        </label>
+                        <select
+                            id="post-category"
+                            v-model="form.category"
+                            :class="inputClass"
+                        >
+                            <option
+                                v-for="(label, value) in POST_CATEGORIES"
+                                :key="value"
+                                :value="value"
+                            >
+                                {{ label }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="post-title" class="block mb-2">
+                            제목 *
+                        </label>
+                        <InputText
+                            id="post-title"
+                            v-model="form.title"
+                            class="w-full"
+                            placeholder="예: 둘째 날 점심으로 이 식당 어때?"
+                            maxlength="100"
+                            required
+                        />
+                    </div>
+
+                    <div>
+                        <label for="post-content" class="block mb-2">
+                            내용 *
+                        </label>
+                        <textarea
+                            id="post-content"
+                            v-model="form.content"
+                            rows="6"
+                            maxlength="5000"
+                            placeholder="추천 이유, 가격, 이동 방법 등을 적어 주세요."
+                            :class="inputClass"
+                            required
+                        ></textarea>
+                        <p class="text-sm text-muted-color text-right mt-1">
+                            {{ form.content.length }} / 5,000
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <Button
+                        type="submit"
+                        label="글 등록"
+                        icon="pi pi-pencil"
+                        :loading="saving"
+                        :disabled="saving || loading || !!listError"
+                    />
+                </div>
+            </fieldset>
+
+            <p v-if="saving" role="status" class="text-muted-color mt-3">
+                서버에 저장하는 중입니다. 오래 걸리면 인터넷 연결을 확인해 주세요.
+            </p>
+
+            <p v-if="saveError" role="alert" class="text-red-500 mt-3">
+                {{ saveError }}
+            </p>
+
+            <p v-if="successMessage" role="status" class="text-primary mt-3">
+                {{ successMessage }}
+            </p>
+        </form>
+
+        <div v-if="loading" class="text-center py-8" role="status">
+            <i class="pi pi-spin pi-spinner mr-2" aria-hidden="true"></i>
+            게시글을 불러오는 중입니다.
+            <p class="text-muted-color text-sm mt-2">
+                오래 걸리면 인터넷 연결을 확인해 주세요.
+            </p>
+        </div>
+
+        <div v-else-if="listError" class="text-center py-8">
+            <p role="alert" class="text-red-500 mb-4">
+                {{ listError }}
+            </p>
+            <Button
+                type="button"
+                label="다시 시도"
+                icon="pi pi-refresh"
+                severity="secondary"
+                @click="retryCount += 1"
+            />
+        </div>
+
+        <div
+            v-else-if="posts.length === 0"
+            class="text-center py-10 text-muted-color"
+        >
+            아직 게시글이 없습니다. 첫 여행 정보를 공유해 보세요.
+        </div>
+
+        <section v-else aria-label="게시글 목록">
+            <p class="text-sm text-muted-color mb-4">
+                최근 게시글을 최대 50개까지 표시합니다.
+            </p>
+
+            <div class="flex flex-col gap-4">
+                <article
+                    v-for="post in posts"
+                    :key="post.id"
+                    class="border border-surface rounded-xl p-5"
+                >
+                    <div class="flex flex-wrap items-center gap-3 mb-3">
+                        <span class="font-semibold text-primary">
+                            {{ POST_CATEGORIES[post.category] ?? '기타' }}
+                        </span>
+
+                        <span class="text-sm text-muted-color">
+                            {{ post.createdBy === currentUid ? '내가 작성' : '참여자가 작성' }}
+                        </span>
+
+                        <span class="text-sm text-muted-color">
+                            {{ post.pending ? '저장 중' : formatCreatedAt(post.createdAt) }}
+                        </span>
+                    </div>
+
+                    <h3 class="text-lg font-semibold break-words">
+                        {{ post.title }}
+                    </h3>
+
+                    <p class="mt-3 whitespace-pre-wrap break-words">
+                        {{ post.content }}
+                    </p>
+                </article>
+            </div>
+        </section>
+    </div>
+</template>

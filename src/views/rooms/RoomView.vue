@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router';
 import RoomSchedule from '@/components/rooms/RoomSchedule.vue';
 import { auth } from '@/firebase';
 import { subscribeRoom } from '@/services/roomService';
+import RoomPosts from '@/components/rooms/RoomPosts.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -204,23 +205,11 @@ function retry() {
                         </TabPanel>
 
                         <TabPanel value="posts">
-                            <div class="text-center py-12">
-                                <i
-                                    class="pi pi-comments text-4xl text-primary mb-5"
-                                    aria-hidden="true"
-                                ></i>
-                                <h2 class="text-xl font-semibold mb-3">
-                                    여행 게시판
-                                </h2>
-                                <p class="text-muted-color mb-6">
-                                    가고 싶은 장소와 여행 정보를 공유해 보세요.
-                                </p>
-                                <Button
-                                    label="글 작성"
-                                    icon="pi pi-pencil"
-                                    disabled
-                                />
-                            </div>
+                            <RoomPosts
+                                :key="`${room.id}:${currentUid}`"
+                                :room-id="room.id"
+                                :current-uid="currentUid"
+                            />
                         </TabPanel>
 
                         <TabPanel value="polls">
