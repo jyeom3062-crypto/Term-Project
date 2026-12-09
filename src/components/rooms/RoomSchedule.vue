@@ -3,8 +3,11 @@ import {
     createSchedule,
     subscribeSchedules
 } from '@/services/scheduleService';
-import { reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
+import { byTravelTime, byNewest } from '@/utils/scheduleOrder.mjs';
 import ScheduleActions from '@/components/rooms/ScheduleActions.vue';
+
+const orderStrategies = { travel: byTravelTime, newest: byNewest };
 
 const props = defineProps({
     roomId: {
@@ -14,6 +17,10 @@ const props = defineProps({
 });
 
 const schedules = ref([]);
+const order = ref('travel');
+const orderedSchedules = computed(() =>
+    [...schedules.value].sort(orderStrategies[order.value])
+);
 const scheduleActions = ref(null);
 const loading = ref(true);
 const listError = ref('');
@@ -111,7 +118,7 @@ async function submitSchedule() {
         <div class="mb-6">
             <h2 class="text-xl font-semibold mb-2">여행 일정표</h2>
             <p class="text-muted-color">
-                참여자 모두 일정을 추가할 수 있어요. 날짜와 시간순으로 표시됩니다.
+                참여자 모두 일정을 추가할 수 있어요.
             </p>
         </div>
 
@@ -245,9 +252,21 @@ async function submitSchedule() {
             아직 등록된 일정이 없습니다. 첫 일정을 추가해 보세요.
         </div>
 
-        <ol v-else class="list-none p-0 m-0 flex flex-col gap-4">
+        <div v-else class="flex items-center gap-2 mb-4">
+            <label for="schedule-order">정렬</label>
+            <select
+                id="schedule-order"
+                v-model="order"
+                class="rounded-md border border-surface bg-surface-0 dark:bg-surface-950 text-color px-3 py-2"
+            >
+                <option value="travel">여행 날짜·시간순</option>
+                <option value="newest">최근 등록순</option>
+            </select>
+        </div>
+
+        <ol v-if="!loading && !listError && schedules.length" class="list-none p-0 m-0 flex flex-col gap-4">
             <li
-                v-for="schedule in schedules"
+                v-for="schedule in orderedSchedules"
                 :key="schedule.id"
                 class="border border-surface rounded-xl p-5"
             >
