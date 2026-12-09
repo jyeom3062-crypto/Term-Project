@@ -3,6 +3,7 @@
     "version": "5.0.0",
     "scripts": {
         "dev": "vite",
+        "test": "node --test",
         "build": "vite build",
         "preview": "vite preview",
         "lint": "eslint --fix . --ext .vue,.js,.jsx,.cjs,.mjs --fix --ignore-path .gitignore"

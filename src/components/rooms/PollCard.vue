@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { countChoices } from '@/utils/pollResults.mjs';
 import {
     castVote,
     closePoll,
@@ -25,21 +26,7 @@ const myChoice = computed(() =>
     votes.value.find((vote) => vote.id === props.currentUid)?.choice
 );
 
-const counts = computed(() => {
-    const result = props.poll.options.map(() => 0);
-
-    for (const vote of votes.value) {
-        if (
-            Number.isInteger(vote.choice) &&
-            vote.choice >= 0 &&
-            vote.choice < result.length
-        ) {
-            result[vote.choice] += 1;
-        }
-    }
-
-    return result;
-});
+const counts = computed(() => countChoices(props.poll.options, votes.value));
 
 const totalVotes = computed(() =>
     counts.value.reduce((total, count) => total + count, 0)
