@@ -27,6 +27,99 @@ service cloud.firestore {
                 && data.createdAt == request.time;
         }
 
+        match /rooms/{roomId}/polls/{pollId} {
+            function isRoomMember() {
+                return signedIn()
+                    && exists(
+                        /databases/$(database)/documents/rooms/$(roomId)
+                    )
+                    && request.auth.uid in get(
+                        /databases/$(database)/documents/rooms/$(roomId)
+                    ).data.memberIds;
+            }
+
+            function validOption(value) {
+                return value is string
+                    && value.size() >= 1
+                    && value.size() <= 80
+                    && value.matches('\\S([\\s\\S]*\\S)?');
+            }
+
+            function validPoll(data) {
+                return data.keys().hasAll([
+                        'question', 'options', 'status',
+                        'createdBy', 'createdAt'
+                    ])
+                    && data.keys().hasOnly([
+                        'question', 'options', 'status',
+                        'createdBy', 'createdAt'
+                    ])
+                    && data.question is string
+                    && data.question.size() >= 1
+                    && data.question.size() <= 120
+                    && data.question.matches('[\\s\\S]*\\S[\\s\\S]*')
+                    && data.options is list
+                    && data.options.size() >= 2
+                    && data.options.size() <= 5
+                    && validOption(data.options[0])
+                    && validOption(data.options[1])
+                    && (data.options.size() <= 2 || validOption(data.options[2]))
+                    && (data.options.size() <= 3 || validOption(data.options[3]))
+                    && (data.options.size() <= 4 || validOption(data.options[4]))
+                    && data.options.toSet().size() == data.options.size()
+                    && data.status == 'open'
+                    && data.createdBy == request.auth.uid
+                    && data.createdAt is timestamp
+                    && data.createdAt == request.time;
+            }
+
+            allow read: if isRoomMember();
+
+            allow create: if isRoomMember()
+                && validPoll(request.resource.data);
+
+            allow update: if isRoomMember()
+                && resource.data.createdBy == request.auth.uid
+                && resource.data.status == 'open'
+                && request.resource.data.status == 'closed'
+                && request.resource.data.diff(resource.data)
+                    .affectedKeys().hasOnly(['status']);
+
+            allow delete: if false;
+
+            match /votes/{voterId} {
+                function pollExists() {
+                    return exists(
+                        /databases/$(database)/documents/rooms/$(roomId)/polls/$(pollId)
+                    );
+                }
+
+                function validVote(data) {
+                    let poll = getAfter(
+                        /databases/$(database)/documents/rooms/$(roomId)/polls/$(pollId)
+                    ).data;
+
+                    return poll.status == 'open'
+                        && data.keys().hasAll(['choice', 'updatedAt'])
+                        && data.keys().hasOnly(['choice', 'updatedAt'])
+                        && data.choice is int
+                        && data.choice >= 0
+                        && data.choice < poll.options.size()
+                        && data.updatedAt is timestamp
+                        && data.updatedAt == request.time;
+                }
+
+                allow read: if isRoomMember() && pollExists();
+
+                allow create, update: if isRoomMember()
+                    && request.auth.uid == voterId
+                    && pollExists()
+                    && validVote(request.resource.data);
+
+                allow delete: if false;
+            }
+        }
+
         match /rooms/{roomId}/posts/{postId}/comments/{commentId} {
             function canAccessComments() {
                 return signedIn()
