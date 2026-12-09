@@ -1,5 +1,6 @@
 <script setup>
 import { reactive, ref } from 'vue';
+import { PostEditor } from '@/commands/roomEditor.mjs';
 import {
     POST_CATEGORIES,
     updatePost,
@@ -12,6 +13,8 @@ const props = defineProps({
         required: true
     }
 });
+
+const editor = new PostEditor(updatePost, deletePost);
 
 const emit = defineEmits(['completed']);
 
@@ -61,20 +64,7 @@ async function submit() {
     errorMessage.value = '';
 
     try {
-        if (mode.value === 'edit') {
-            await updatePost(
-                props.roomId,
-                target.value.id,
-                { ...form },
-                target.value.version
-            );
-        } else {
-            await deletePost(
-                props.roomId,
-                target.value.id,
-                target.value.version
-            );
-        }
+        await editor.submit(mode.value, props.roomId, target.value, form);
 
         visible.value = false;
 

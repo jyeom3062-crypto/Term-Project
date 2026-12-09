@@ -1,7 +1,7 @@
 <script setup>
 import { reactive, ref } from 'vue';
 import { SingleFlightCommand } from '@/commands/SingleFlightCommand.mjs';
-import { UpdateScheduleCommand, DeleteScheduleCommand } from '@/commands/scheduleCommands.mjs';
+import { ScheduleEditor } from '@/commands/roomEditor.mjs';
 import {
     updateSchedule,
     deleteSchedule
@@ -13,6 +13,8 @@ const props = defineProps({
         required: true
     }
 });
+
+const editor = new ScheduleEditor(updateSchedule, deleteSchedule);
 
 const emit = defineEmits(['completed']);
 
@@ -69,11 +71,7 @@ async function submitOnce() {
     errorMessage.value = '';
 
     try {
-        const command = mode.value === 'edit'
-            ? new UpdateScheduleCommand(updateSchedule, props.roomId, target.value, form)
-            : new DeleteScheduleCommand(deleteSchedule, props.roomId, target.value);
-
-        await command.execute();
+        await editor.submit(mode.value, props.roomId, target.value, form);
 
         visible.value = false;
 
