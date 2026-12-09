@@ -1,3 +1,4 @@
+import { toRoomRecord } from '../adapters/firestoreRecord.mjs';
 import {
     addDoc,
     collection,
@@ -150,11 +151,7 @@ export function subscribePosts(roomId, onChange, onError) {
         (snapshot) => {
             if (snapshot.metadata.fromCache) return;
 
-            const posts = snapshot.docs.map((document) => ({
-                ...document.data(),
-                id: document.id,
-                pending: document.metadata.hasPendingWrites
-            }));
+            const posts = snapshot.docs.map(toRoomRecord);
 
             onChange(posts);
         },
