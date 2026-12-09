@@ -1,3 +1,4 @@
+import { toRoomRecord } from '../adapters/firestoreRecord.mjs';
 import {
     addDoc,
     collection,
@@ -156,11 +157,7 @@ export function subscribeSchedules(roomId, onChange, onError) {
         (snapshot) => {
             if (snapshot.metadata.fromCache) return;
 
-            const schedules = snapshot.docs.map((document) => ({
-                ...document.data(),
-                id: document.id,
-                pending: document.metadata.hasPendingWrites
-            }));
+            const schedules = snapshot.docs.map(toRoomRecord);
 
             schedules.sort((a, b) =>
                 a.date.localeCompare(b.date)
