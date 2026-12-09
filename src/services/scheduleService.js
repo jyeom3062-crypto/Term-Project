@@ -157,15 +157,7 @@ export function subscribeSchedules(roomId, onChange, onError) {
         (snapshot) => {
             if (snapshot.metadata.fromCache) return;
 
-            const schedules = snapshot.docs.map(toRoomRecord);
-
-            schedules.sort((a, b) =>
-                a.date.localeCompare(b.date)
-                || a.time.localeCompare(b.time)
-                || a.id.localeCompare(b.id)
-            );
-
-            onChange(schedules);
+            onChange(snapshot.docs.map(toRoomRecord));
         },
         onError
     );
