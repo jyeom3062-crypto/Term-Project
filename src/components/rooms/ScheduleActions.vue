@@ -1,5 +1,6 @@
 <script setup>
 import { reactive, ref } from 'vue';
+import { UpdateScheduleCommand, DeleteScheduleCommand } from '@/commands/scheduleCommands.mjs';
 import {
     updateSchedule,
     deleteSchedule
@@ -64,20 +65,11 @@ async function submit() {
     errorMessage.value = '';
 
     try {
-        if (mode.value === 'edit') {
-            await updateSchedule(
-                props.roomId,
-                target.value.id,
-                { ...form },
-                target.value.version
-            );
-        } else {
-            await deleteSchedule(
-                props.roomId,
-                target.value.id,
-                target.value.version
-            );
-        }
+        const command = mode.value === 'edit'
+            ? new UpdateScheduleCommand(updateSchedule, props.roomId, target.value, form)
+            : new DeleteScheduleCommand(deleteSchedule, props.roomId, target.value);
+
+        await command.execute();
 
         visible.value = false;
 
