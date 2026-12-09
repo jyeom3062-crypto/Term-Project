@@ -1,5 +1,6 @@
 <script setup>
 import { reactive, ref } from 'vue';
+import { SingleFlightCommand } from '@/commands/SingleFlightCommand.mjs';
 import { UpdateScheduleCommand, DeleteScheduleCommand } from '@/commands/scheduleCommands.mjs';
 import {
     updateSchedule,
@@ -58,8 +59,11 @@ function open(action, schedule) {
     visible.value = true;
 }
 
-async function submit() {
-    if (busy.value || blocked.value || !target.value) return;
+// 제출 전체를 감싸야 서비스 호출과 완료 알림이 모두 한 번씩 실행된다.
+const submitCommand = new SingleFlightCommand({ execute: submitOnce });
+
+async function submitOnce() {
+    if (!visible.value || blocked.value || !target.value) return;
 
     busy.value = true;
     errorMessage.value = '';
@@ -115,7 +119,7 @@ defineExpose({ open });
         :dismissable-mask="false"
         :style="{ width: '34rem', maxWidth: '95vw' }"
     >
-        <form @submit.prevent="submit">
+        <form @submit.prevent="submitCommand.execute()">
             <fieldset :disabled="busy" class="border-0 p-0 m-0 min-w-0">
                 <div v-if="mode === 'edit'" class="flex flex-col gap-4">
                     <div>
