@@ -7,6 +7,7 @@ import RoomSchedule from '@/components/rooms/RoomSchedule.vue';
 import { auth } from '@/firebase';
 import { subscribeRoom } from '@/services/roomService';
 import RoomPosts from '@/components/rooms/RoomPosts.vue';
+import RoomPolls from '@/components/rooms/RoomPolls.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -213,23 +214,11 @@ function retry() {
                         </TabPanel>
 
                         <TabPanel value="polls">
-                            <div class="text-center py-12">
-                                <i
-                                    class="pi pi-chart-bar text-4xl text-primary mb-5"
-                                    aria-hidden="true"
-                                ></i>
-                                <h2 class="text-xl font-semibold mb-3">
-                                    함께 결정하기
-                                </h2>
-                                <p class="text-muted-color mb-6">
-                                    여러 후보 중 함께 방문할 장소를 투표로 정해 보세요.
-                                </p>
-                                <Button
-                                    label="투표 만들기"
-                                    icon="pi pi-plus"
-                                    disabled
-                                />
-                            </div>
+                            <RoomPolls
+                                :key="`${room.id}:${currentUid}`"
+                                :room-id="room.id"
+                                :current-uid="currentUid"
+                            />
                         </TabPanel>
                     </TabPanels>
                 </Tabs>
