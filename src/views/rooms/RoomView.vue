@@ -1,4 +1,5 @@
 <script setup>
+import OpenPollCount from '@/components/rooms/OpenPollCount.vue';
 import { onAuthStateChanged } from 'firebase/auth';
 import { onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -197,6 +198,7 @@ function retry() {
                         <Tab value="polls">
                             <i class="pi pi-chart-bar mr-2" aria-hidden="true"></i>
                             투표
+                            <OpenPollCount :room-id="room.id" :current-uid="currentUid" />
                         </Tab>
                     </TabList>
 

@@ -1,3 +1,4 @@
+import { getPollStreams } from '../realtime/pollStreams.mjs';
 import {
     addDoc,
     collection,
@@ -169,7 +170,17 @@ export function subscribePolls(roomId, onChange, onError) {
         limit(20)
     );
 
-    return subscribeConfirmed(pollsQuery, onChange, onError);
+    const uid = auth.currentUser?.uid;
+    if (!uid) {
+        onError(Object.assign(new Error('로그인이 필요합니다.'), { code: 'permission-denied' }));
+        return () => {};
+    }
+
+    return getPollStreams().subscribe(
+        uid, roomId,
+        (publish, fail) => subscribeConfirmed(pollsQuery, publish, fail),
+        onChange, onError
+    );
 }
 
 export function subscribeVotes(roomId, pollId, onChange, onError) {
