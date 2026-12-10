@@ -1,3 +1,4 @@
+import { createRoomJoinFacade } from './roomJoinFacade.mjs';
 import {
     addDoc,
     arrayUnion,
@@ -119,28 +120,12 @@ export async function issueRoomInvite(roomId) {
     });
 }
 
-export async function joinRoomByCode(rawCode) {
-    const user = requireUser();
-    const code = rawCode.trim();
-
-    const matched = code.match(
-        /^([A-Za-z0-9]{20})\.([A-Fa-f0-9]{24})$/
-    );
-
-    if (!matched) {
-        throw new Error('초대 코드 전체를 정확히 붙여 넣어 주세요.');
-    }
-
-    const roomId = matched[1];
-    const token = matched[2].toUpperCase();
-
-    await updateDoc(doc(db, 'rooms', roomId), {
-        memberIds: arrayUnion(user.uid),
-        joinProof: `${user.uid}:${token}`
-    });
-
-    return roomId;
-}
+export const joinRoomByCode = createRoomJoinFacade(requireUser, (roomId, uid, joinProof) =>
+    updateDoc(doc(db, 'rooms', roomId), {
+        memberIds: arrayUnion(uid),
+        joinProof
+    })
+);
 
 export function subscribeRoom(roomId, onChange, onError) {
     const roomRef = doc(db, 'rooms', roomId);
