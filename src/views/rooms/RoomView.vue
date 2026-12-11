@@ -6,7 +6,7 @@ import { useRoute, useRouter } from 'vue-router';
 
 import RoomSchedule from '@/components/rooms/RoomSchedule.vue';
 import { auth } from '@/firebase';
-import { subscribeRoom } from '@/services/roomService';
+import { deleteRoom, subscribeRoom } from '@/services/roomService';
 import RoomPosts from '@/components/rooms/RoomPosts.vue';
 import RoomPolls from '@/components/rooms/RoomPolls.vue';
 
@@ -19,6 +19,30 @@ const loading = ref(true);
 const errorMessage = ref('');
 const activeTab = ref('schedule');
 const retryCount = ref(0);
+
+const deleting = ref(false);
+const deleteError = ref('');
+
+async function confirmDeleteRoom() {
+    const target = room.value;
+    if (!target || target.ownerId !== currentUid.value || deleting.value) return;
+    if (!window.confirm(`‘${target.name}’ 방을 삭제할까요? 모든 참여자가 일정, 게시글, 투표에 접근할 수 없게 되며 복구할 수 없습니다.`)) return;
+
+    deleting.value = true;
+    deleteError.value = '';
+    try {
+        await deleteRoom(target.id);
+        if (route.params.roomId === target.id) await router.replace('/');
+    } catch (error) {
+        if (route.params.roomId === target.id) {
+            deleteError.value = error.code === 'permission-denied'
+                ? '방 삭제 권한이 없습니다.'
+                : '방을 삭제하지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.';
+        }
+    } finally {
+        deleting.value = false;
+    }
+}
 
 const stopAuth = onAuthStateChanged(auth, (user) => {
     currentUid.value = user?.uid ?? null;
@@ -35,6 +59,7 @@ watch(
         loading.value = true;
         errorMessage.value = '';
         activeTab.value = 'schedule';
+        deleteError.value = '';
 
         if (!uid) {
             loading.value = false;
@@ -114,6 +139,8 @@ function retry() {
             />
         </div>
 
+        <p v-if="deleteError" role="alert" class="mb-4 text-red-500">{{ deleteError }}</p>
+
         <section
             v-if="loading"
             class="card text-center py-16"
@@ -182,6 +209,17 @@ function retry() {
                         {{ room.ownerId === currentUid ? '내 역할: 방장' : '내 역할: 참여자' }}
                     </span>
                 </div>
+                <Button
+                    v-if="room.ownerId === currentUid"
+                    type="button"
+                    label="방 삭제"
+                    icon="pi pi-trash"
+                    severity="danger"
+                    outlined
+                    class="mt-4"
+                    :loading="deleting"
+                    @click="confirmDeleteRoom"
+                />
             </section>
 
             <section class="card">

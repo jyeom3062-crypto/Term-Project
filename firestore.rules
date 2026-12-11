@@ -293,6 +293,14 @@ service cloud.firestore {
         }            
 
         match /rooms/{roomId} {
+            function canDeleteRoom() {
+                let after = request.resource.data;
+                return resource.data.ownerId == request.auth.uid
+                    && after.keys().hasOnly(['memberIds', 'deletedAt'])
+                    && after.memberIds == []
+                    && after.deletedAt == request.time;
+            }
+
             function canIssueInvite() {
                 return resource.data.ownerId == request.auth.uid
                     && !resource.data.keys().hasAny(['inviteToken'])
@@ -327,7 +335,8 @@ service cloud.firestore {
                 && request.auth.uid in resource.data.memberIds;
 
             allow update: if signedIn()
-                && (canIssueInvite() || canJoinWithInvite());
+                && !resource.data.keys().hasAny(['deletedAt'])
+                && (canDeleteRoom() || canIssueInvite() || canJoinWithInvite());
 
             allow delete: if false;
         }
