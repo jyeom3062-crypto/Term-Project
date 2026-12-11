@@ -8,6 +8,7 @@ import {
     query,
     runTransaction,
     serverTimestamp,
+    setDoc,
     updateDoc,
     where
 } from 'firebase/firestore';
@@ -126,6 +127,15 @@ export const joinRoomByCode = createRoomJoinFacade(requireUser, (roomId, uid, jo
         joinProof
     })
 );
+
+export async function deleteRoom(roomId) {
+    requireUser();
+    // Reserve the ID so a new room cannot inherit the old subcollections.
+    await setDoc(doc(db, 'rooms', roomId), {
+        memberIds: [],
+        deletedAt: serverTimestamp()
+    });
+}
 
 export function subscribeRoom(roomId, onChange, onError) {
     const roomRef = doc(db, 'rooms', roomId);
