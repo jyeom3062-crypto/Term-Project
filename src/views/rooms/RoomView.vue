@@ -1,7 +1,7 @@
 <script setup>
 import OpenPollCount from '@/components/rooms/OpenPollCount.vue';
 import { onAuthStateChanged } from 'firebase/auth';
-import { onUnmounted, ref, watch } from 'vue';
+import { nextTick, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import RoomSchedule from '@/components/rooms/RoomSchedule.vue';
@@ -18,11 +18,22 @@ const room = ref(null);
 const loading = ref(true);
 const errorMessage = ref('');
 const activeTab = ref('schedule');
+const linkedPollIds = ref(new Set());
 const schedulePanel = ref(null);
 
 function schedulePost(post) {
     if (schedulePanel.value?.startFromPost(post)) activeTab.value = 'schedule';
 }
+function schedulePoll(candidate) {
+    if (schedulePanel.value?.startFromPoll(candidate)) activeTab.value = 'schedule';
+}
+
+async function showPollSchedule(id) {
+    activeTab.value = 'schedule';
+    await nextTick();
+    document.getElementById('schedule-poll-' + id)?.focus();
+}
+
 const retryCount = ref(0);
 
 const deleting = ref(false);
@@ -63,6 +74,7 @@ watch(
         room.value = null;
         loading.value = true;
         errorMessage.value = '';
+        linkedPollIds.value = new Set();
         activeTab.value = 'schedule';
         deleteError.value = '';
 
@@ -247,7 +259,7 @@ function retry() {
 
                     <TabPanels>
                         <TabPanel value="schedule">
-                            <RoomSchedule ref="schedulePanel" :key="room.id" :room-id="room.id" />
+                            <RoomSchedule @linked-polls="linkedPollIds = $event" ref="schedulePanel" :key="room.id" :room-id="room.id" />
                         </TabPanel>
 
                         <TabPanel value="posts">
@@ -261,6 +273,9 @@ function retry() {
 
                         <TabPanel value="polls">
                             <RoomPolls
+                                :linked-poll-ids="linkedPollIds"
+                                @schedule-poll="schedulePoll"
+                                @show-schedule="showPollSchedule"
                                 :key="`${room.id}:${currentUid}`"
                                 :room-id="room.id"
                                 :current-uid="currentUid"

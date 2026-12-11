@@ -241,6 +241,7 @@ service cloud.firestore {
                     ])
                     && data.keys().hasOnly([
                         'title', 'date', 'time', 'place', 'note', 'sourcePostId',
+                        'sourcePollId', 'sourceChoice',
                         'createdBy', 'createdAt',
                         'updatedBy', 'updatedAt', 'version'
                     ])
@@ -271,7 +272,22 @@ service cloud.firestore {
 
             allow read: if isRoomMember();
 
+            function validPollLink(data) {
+                let poll = get(/databases/$(database)/documents/rooms/$(roomId)/polls/$(data.sourcePollId)).data;
+                return poll.status == 'closed'
+                    && data.sourceChoice is int
+                    && data.sourceChoice >= 0 && data.sourceChoice < poll.options.size();
+            }
+
             allow create: if isRoomMember()
+                && ((!request.resource.data.keys().hasAny(['sourcePollId', 'sourceChoice'])
+                        && !scheduleId.matches('^poll-.*'))
+                    || (request.resource.data.keys().hasAll(['sourcePollId', 'sourceChoice'])
+                        && !('sourcePostId' in request.resource.data)
+                        && request.resource.data.sourcePollId is string
+                        && request.resource.data.sourcePollId.matches('^[A-Za-z0-9]{20}$')
+                        && scheduleId == 'poll-' + request.resource.data.sourcePollId
+                        && validPollLink(request.resource.data)))
                 && validSchedule(request.resource.data)
                 && (!('sourcePostId' in request.resource.data)
                     || (request.resource.data.sourcePostId is string
