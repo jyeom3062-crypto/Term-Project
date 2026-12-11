@@ -20,6 +20,7 @@ const props = defineProps({
 });
 
 const posts = ref([]);
+const emit = defineEmits(['schedule-post']);
 const postActions = ref(null);
 const loading = ref(true);
 const listError = ref('');
@@ -276,6 +277,17 @@ function onPostCompleted(message) {
                     <p class="mt-3 whitespace-pre-wrap break-words">
                         {{ post.content }}
                     </p>
+
+                    <Button
+                        v-if="['place', 'food'].includes(post.category)"
+                        type="button"
+                        label="일정에 추가"
+                        icon="pi pi-calendar-plus"
+                        outlined
+                        class="mt-3"
+                        :disabled="post.pending"
+                        @click="emit('schedule-post', post)"
+                    />
 
                     <div
                         v-if="post.createdBy === currentUid"

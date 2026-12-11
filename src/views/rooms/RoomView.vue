@@ -18,6 +18,11 @@ const room = ref(null);
 const loading = ref(true);
 const errorMessage = ref('');
 const activeTab = ref('schedule');
+const schedulePanel = ref(null);
+
+function schedulePost(post) {
+    if (schedulePanel.value?.startFromPost(post)) activeTab.value = 'schedule';
+}
 const retryCount = ref(0);
 
 const deleting = ref(false);
@@ -242,12 +247,13 @@ function retry() {
 
                     <TabPanels>
                         <TabPanel value="schedule">
-                            <RoomSchedule :key="room.id" :room-id="room.id" />
+                            <RoomSchedule ref="schedulePanel" :key="room.id" :room-id="room.id" />
                         </TabPanel>
 
                         <TabPanel value="posts">
                             <RoomPosts
                                 :key="`${room.id}:${currentUid}`"
+                                @schedule-post="schedulePost"
                                 :room-id="room.id"
                                 :current-uid="currentUid"
                             />

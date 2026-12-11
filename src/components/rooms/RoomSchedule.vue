@@ -5,6 +5,7 @@ import {
 } from '@/services/scheduleService';
 import { computed, reactive, ref, watch } from 'vue';
 import { byTravelTime, byNewest } from '@/utils/scheduleOrder.mjs';
+import SourcePostDialog from './SourcePostDialog.vue';
 import ScheduleActions from '@/components/rooms/ScheduleActions.vue';
 
 const orderStrategies = { travel: byTravelTime, newest: byNewest };
@@ -21,6 +22,8 @@ const order = ref('travel');
 const orderedSchedules = computed(() =>
     [...schedules.value].sort(orderStrategies[order.value])
 );
+const sourcePost = ref(null);
+const viewedPostId = ref(null);
 const scheduleActions = ref(null);
 const loading = ref(true);
 const listError = ref('');
@@ -78,6 +81,26 @@ watch(
     { immediate: true }
 );
 
+function startFromPost(post) {
+    if (saving.value) {
+        window.alert('일정을 저장한 후 다시 시도해 주세요.');
+        return false;
+    }
+    if ((form.title || form.time || form.place || form.note || sourcePost.value)
+        && !window.confirm('작성 중인 일정을 이 게시글로 교체할까요?')) return false;
+
+    form.title = post.title.slice(0, 80).replace(/[\uD800-\uDBFF]$/, '').trimEnd();
+    form.time = '';
+    form.place = '';
+    form.note = '';
+    sourcePost.value = post;
+    saveError.value = '';
+    successMessage.value = '';
+    return true;
+}
+
+defineExpose({ startFromPost });
+
 async function submitSchedule() {
     if (saving.value) return;
 
@@ -86,7 +109,8 @@ async function submitSchedule() {
     successMessage.value = '';
 
     try {
-        await createSchedule(props.roomId, { ...form });
+        await createSchedule(props.roomId, { ...form, sourcePostId: sourcePost.value?.id });
+        sourcePost.value = null;
 
         // 같은 날짜에 연속해서 일정을 추가하기 편하도록 날짜는 유지한다.
         form.title = '';
@@ -129,6 +153,10 @@ async function submitSchedule() {
             <h3 class="font-semibold mb-4">일정 추가</h3>
 
             <fieldset :disabled="saving" class="border-0 p-0 m-0 min-w-0">
+                <p v-if="sourcePost" class="mb-3">
+                    원문 게시글 · {{ sourcePost.title }}
+                    <Button type="button" label="연결 해제" text @click="sourcePost = null" />
+                </p>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="md:col-span-2">
                         <label for="schedule-title" class="block mb-2">
@@ -300,6 +328,13 @@ async function submitSchedule() {
                 >
                     {{ schedule.note }}
                 </p>
+                <Button
+                    v-if="schedule.sourcePostId"
+                    label="원문 게시글 보기"
+                    type="button"
+                    text
+                    @click="viewedPostId = schedule.sourcePostId"
+                />
                 <div class="flex justify-end gap-2 mt-4">
                     <Button
                         type="button"
@@ -322,6 +357,12 @@ async function submitSchedule() {
                 </div>    
             </li>
         </ol>
+        <SourcePostDialog
+            v-if="viewedPostId"
+            :room-id="roomId"
+            :post-id="viewedPostId"
+            @close="viewedPostId = null"
+        />
         <ScheduleActions
             ref="scheduleActions"
             :room-id="roomId"
