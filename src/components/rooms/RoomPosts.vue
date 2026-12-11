@@ -1,5 +1,5 @@
 <script setup>
-import { reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import {
     POST_CATEGORIES,
     createPost,
@@ -20,7 +20,15 @@ const props = defineProps({
 });
 
 const posts = ref([]);
-const emit = defineEmits(['schedule-post']);
+const emit = defineEmits(['schedule-post', 'candidate-poll']);
+const candidateIds = ref([]);
+const candidates = computed(() => candidateIds.value
+    .map(id => posts.value.find(post => post.id === id && !post.pending))
+    .filter(Boolean));
+
+watch(posts, () => {
+    candidateIds.value = candidates.value.map(post => post.id);
+});
 const postActions = ref(null);
 const loading = ref(true);
 const listError = ref('');
@@ -246,6 +254,11 @@ function onPostCompleted(message) {
         </div>
 
         <section v-else aria-label="게시글 목록">
+            <div class="flex flex-wrap items-center gap-3 mb-4">
+                <span>투표 후보 {{ candidates.length }} / 5</span>
+                <Button type="button" label="선택한 글로 투표 만들기"
+                    :disabled="candidates.length < 2" @click="emit('candidate-poll', candidates)" />
+            </div>
             <p class="text-sm text-muted-color mb-4">
                 최근 게시글을 최대 50개까지 표시합니다.
             </p>
@@ -270,6 +283,11 @@ function onPostCompleted(message) {
                         </span>
                     </div>
 
+                    <label class="flex items-center gap-2 mb-2">
+                        <input v-model="candidateIds" type="checkbox" :value="post.id"
+                            :disabled="post.pending || (candidateIds.length >= 5 && !candidateIds.includes(post.id))" />
+                        투표 후보로 선택
+                    </label>
                     <h3 class="text-lg font-semibold break-words">
                         {{ post.title }}
                     </h3>

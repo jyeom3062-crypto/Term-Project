@@ -19,6 +19,10 @@ const loading = ref(true);
 const errorMessage = ref('');
 const activeTab = ref('schedule');
 const linkedPollIds = ref(new Set());
+const pollPanel = ref(null);
+function startCandidatePoll(posts) {
+    if (pollPanel.value?.startFromPosts(posts)) activeTab.value = 'polls';
+}
 const schedulePanel = ref(null);
 
 function schedulePost(post) {
@@ -268,13 +272,14 @@ function retry() {
                             <RoomPosts
                                 :key="`${room.id}:${currentUid}`"
                                 @schedule-post="schedulePost"
+                                @candidate-poll="startCandidatePoll"
                                 :room-id="room.id"
                                 :current-uid="currentUid"
                             />
                         </TabPanel>
 
                         <TabPanel value="polls">
-                            <RoomPolls
+                            <RoomPolls ref="pollPanel"
                                 :linked-poll-ids="linkedPollIds"
                                 @schedule-poll="schedulePoll"
                                 @show-schedule="showPollSchedule"

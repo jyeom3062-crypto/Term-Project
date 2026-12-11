@@ -1,5 +1,6 @@
 <script setup>
 import { reactive, ref, watch } from 'vue';
+import { candidateLabel } from '@/utils/candidatePoll.mjs';
 import PollCard from '@/components/rooms/PollCard.vue';
 import {
     createPoll,
@@ -26,6 +27,32 @@ const form = reactive({
     question: '',
     options: ['', '']
 });
+
+const sourcePostIds = ref(null);
+
+function startFromPosts(posts) {
+    if (saving.value) {
+        window.alert('투표를 저장한 후 다시 시도해 주세요.');
+        return false;
+    }
+    if ((form.question || form.options.some(Boolean)) &&
+        !window.confirm('작성 중인 투표를 선택한 후보로 교체할까요?')) return false;
+    form.question = '';
+    form.options = posts.map(post => candidateLabel(post.title));
+    sourcePostIds.value = posts.map(post => post.id);
+    saveError.value = '';
+    successMessage.value = '';
+    return true;
+}
+
+function resetDraft() {
+    form.question = '';
+    form.options = ['', ''];
+    sourcePostIds.value = null;
+    saveError.value = '';
+}
+
+defineExpose({ startFromPosts });
 
 const inputClass =
     'w-full rounded-md border border-surface bg-surface-0 dark:bg-surface-950 text-color px-3 py-2';
@@ -73,11 +100,11 @@ async function submitPoll() {
     try {
         await createPoll(props.roomId, {
             question: form.question,
-            options: [...form.options]
+            options: [...form.options],
+            sourcePostIds: sourcePostIds.value
         });
 
-        form.question = '';
-        form.options = ['', ''];
+        resetDraft();
         successMessage.value = '투표를 만들었습니다.';
     } catch (error) {
         saveError.value = pollErrorMessage(error);
@@ -101,6 +128,10 @@ async function submitPoll() {
         >
             <h3 class="font-semibold mb-4">투표 만들기</h3>
 
+            <p v-if="sourcePostIds" class="mb-3">
+                후보 글 {{ sourcePostIds.length }}개가 연결됐습니다. 선택지 이름은 수정할 수 있어요.
+                <Button label="후보 투표 취소" type="button" text :disabled="saving" @click="resetDraft" />
+            </p>
             <fieldset :disabled="saving" class="border-0 p-0 m-0 min-w-0">
                 <label for="poll-question" class="block mb-2">질문 *</label>
                 <input
@@ -127,6 +158,7 @@ async function submitPoll() {
                             />
                             <Button
                                 type="button"
+                                v-if="!sourcePostIds"
                                 label="삭제"
                                 severity="secondary"
                                 :disabled="form.options.length <= 2"
@@ -139,6 +171,7 @@ async function submitPoll() {
                 <div class="flex flex-wrap gap-3 mt-4">
                     <Button
                         type="button"
+                        v-if="!sourcePostIds"
                         label="선택지 추가"
                         icon="pi pi-plus"
                         severity="secondary"
