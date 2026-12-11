@@ -6,11 +6,13 @@ import {
 import { computed, reactive, ref, watch } from 'vue';
 import { byTravelTime, byNewest } from '@/utils/scheduleOrder.mjs';
 import SourcePostDialog from './SourcePostDialog.vue';
+import { scheduleDates, schedulesForDate, mapSearchUrl } from '@/utils/scheduleView.mjs';
 import ScheduleActions from '@/components/rooms/ScheduleActions.vue';
 
 const orderStrategies = { travel: byTravelTime, newest: byNewest };
 
 const props = defineProps({
+    destination: { type: String, required: true },
     roomId: {
         type: String,
         required: true
@@ -23,8 +25,14 @@ watch(schedules, rows => {
     emit('linked-polls', new Set(rows.map(row => row.sourcePollId).filter(Boolean)));
 });
 const order = ref('travel');
+const selectedDate = ref('');
+const dates = computed(() => scheduleDates(schedules.value));
+
+watch(dates, available => {
+    if (!available.includes(selectedDate.value)) selectedDate.value = '';
+});
 const orderedSchedules = computed(() =>
-    [...schedules.value].sort(orderStrategies[order.value])
+    schedulesForDate(schedules.value, selectedDate.value, orderStrategies[order.value])
 );
 const sourcePoll = ref(null);
 const sourcePost = ref(null);
@@ -113,7 +121,12 @@ function startFromPoll(candidate) {
     return startDraft(candidate.poll.options[candidate.index], null, candidate);
 }
 
-defineExpose({ startFromPost, startFromPoll });
+function revealSchedule(id) {
+    const target = schedules.value.find(row => row.id === id);
+    if (selectedDate.value && target) selectedDate.value = target.date;
+}
+
+defineExpose({ startFromPost, startFromPoll, revealSchedule });
 
 async function submitSchedule() {
     if (saving.value) return;
@@ -305,7 +318,16 @@ async function submitSchedule() {
             아직 등록된 일정이 없습니다. 첫 일정을 추가해 보세요.
         </div>
 
-        <div v-else class="flex items-center gap-2 mb-4">
+        <div v-else class="flex flex-wrap items-center gap-2 mb-4">
+            <label for="schedule-filter-date">날짜</label>
+            <select
+                id="schedule-filter-date"
+                v-model="selectedDate"
+                class="rounded-md border border-surface bg-surface-0 dark:bg-surface-950 text-color px-3 py-2"
+            >
+                <option value="">전체 날짜</option>
+                <option v-for="date in dates" :key="date" :value="date">{{ date }}</option>
+            </select>
             <label for="schedule-order">정렬</label>
             <select
                 id="schedule-order"
@@ -347,6 +369,11 @@ async function submitSchedule() {
                 >
                     <i class="pi pi-map-marker mr-2" aria-hidden="true"></i>
                     {{ schedule.place }}
+                    <a v-if="schedule.place.trim()" :href="mapSearchUrl(destination, schedule.place)"
+                        target="_blank" rel="noopener noreferrer" class="ml-2 text-primary underline"
+                        :aria-label="schedule.place + ' 지도에서 보기 (새 탭)'">
+                        지도에서 보기
+                    </a>
                 </p>
 
                 <p

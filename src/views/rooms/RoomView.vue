@@ -30,8 +30,10 @@ function schedulePoll(candidate) {
 
 async function showPollSchedule(id) {
     activeTab.value = 'schedule';
+    const scheduleId = 'poll-' + id;
+    schedulePanel.value?.revealSchedule(scheduleId);
     await nextTick();
-    document.getElementById('schedule-poll-' + id)?.focus();
+    document.getElementById('schedule-' + scheduleId)?.focus();
 }
 
 const retryCount = ref(0);
@@ -259,7 +261,7 @@ function retry() {
 
                     <TabPanels>
                         <TabPanel value="schedule">
-                            <RoomSchedule @linked-polls="linkedPollIds = $event" ref="schedulePanel" :key="room.id" :room-id="room.id" />
+                            <RoomSchedule :destination="room.destination" @linked-polls="linkedPollIds = $event" ref="schedulePanel" :key="room.id" :room-id="room.id" />
                         </TabPanel>
 
                         <TabPanel value="posts">
