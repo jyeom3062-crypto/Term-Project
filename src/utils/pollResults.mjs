@@ -9,3 +9,9 @@ export function countChoices(options, votes) {
 
     return counts;
 }
+
+export function leadingChoices(counts) {
+    const highest = Math.max(0, ...counts);
+    if (!highest) return [];
+    return counts.flatMap((count, index) => count === highest ? [index] : []);
+}
