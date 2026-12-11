@@ -240,7 +240,7 @@ service cloud.firestore {
                         'updatedBy', 'updatedAt', 'version'
                     ])
                     && data.keys().hasOnly([
-                        'title', 'date', 'time', 'place', 'note',
+                        'title', 'date', 'time', 'place', 'note', 'sourcePostId',
                         'createdBy', 'createdAt',
                         'updatedBy', 'updatedAt', 'version'
                     ])
@@ -273,6 +273,10 @@ service cloud.firestore {
 
             allow create: if isRoomMember()
                 && validSchedule(request.resource.data)
+                && (!('sourcePostId' in request.resource.data)
+                    || (request.resource.data.sourcePostId is string
+                        && request.resource.data.sourcePostId.matches('^[a-zA-Z0-9]{20}$')
+                        && exists(/databases/$(database)/documents/rooms/$(roomId)/posts/$(request.resource.data.sourcePostId))))
                 && request.resource.data.createdBy == request.auth.uid
                 && request.resource.data.createdAt == request.time
                 && request.resource.data.version == 1;

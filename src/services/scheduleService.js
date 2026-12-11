@@ -95,6 +95,7 @@ export async function createSchedule(roomId, input) {
         collection(db, 'rooms', roomId, 'schedules'),
         {
             ...fields,
+            ...(input.sourcePostId ? { sourcePostId: input.sourcePostId } : {}),
             createdBy: user.uid,
             createdAt: serverTimestamp(),
             updatedBy: user.uid,
