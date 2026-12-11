@@ -1,3 +1,4 @@
+import { validCandidateIds } from '../utils/candidatePoll.mjs';
 import { getPollStreams } from '../realtime/pollStreams.mjs';
 import {
     addDoc,
@@ -69,7 +70,12 @@ export async function createPoll(roomId, input) {
         throw new Error('중복된 선택지가 있습니다.');
     }
 
+    const ids = input.sourcePostIds;
+    if (ids != null && !validCandidateIds(ids, options.length)) {
+        throw new Error('서로 다른 후보 글을 2~5개 선택해 주세요.');
+    }
     return addDoc(collection(db, 'rooms', roomId, 'polls'), {
+        ...(ids == null ? {} : { sourcePostIds: ids }),
         question,
         options,
         status: 'open',

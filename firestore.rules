@@ -45,13 +45,26 @@ service cloud.firestore {
                     && value.matches('\\S([\\s\\S]*\\S)?');
             }
 
+            function validPostId(id) {
+                return id is string && id.matches('^[A-Za-z0-9]{20}$')
+                    && exists(/databases/$(database)/documents/rooms/$(roomId)/posts/$(id));
+            }
+
+            function validSources(ids, count) {
+                return ids is list && ids.size() == count && ids.toSet().size() == count
+                    && validPostId(ids[0]) && validPostId(ids[1])
+                    && (count < 3 || validPostId(ids[2]))
+                    && (count < 4 || validPostId(ids[3]))
+                    && (count < 5 || validPostId(ids[4]));
+            }
+
             function validPoll(data) {
                 return data.keys().hasAll([
                         'question', 'options', 'status',
                         'createdBy', 'createdAt'
                     ])
                     && data.keys().hasOnly([
-                        'question', 'options', 'status',
+                        'question', 'options', 'status', 'sourcePostIds',
                         'createdBy', 'createdAt'
                     ])
                     && data.question is string
@@ -61,6 +74,7 @@ service cloud.firestore {
                     && data.options is list
                     && data.options.size() >= 2
                     && data.options.size() <= 5
+                    && (!('sourcePostIds' in data) || validSources(data.sourcePostIds, data.options.size()))
                     && validOption(data.options[0])
                     && validOption(data.options[1])
                     && (data.options.size() <= 2 || validOption(data.options[2]))

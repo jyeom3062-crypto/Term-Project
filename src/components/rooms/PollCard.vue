@@ -1,4 +1,5 @@
 <script setup>
+import SourcePostDialog from './SourcePostDialog.vue';
 import { computed, ref, watch } from 'vue';
 import { countChoices, leadingChoices } from '@/utils/pollResults.mjs';
 import {
@@ -16,6 +17,7 @@ const props = defineProps({
     poll: { type: Object, required: true }
 });
 
+const viewedPostId = ref(null);
 const votes = ref([]);
 const loading = ref(true);
 const listError = ref('');
@@ -161,28 +163,30 @@ async function finishPoll() {
             </p>
 
             <div class="flex flex-col gap-3">
-                <button
-                    v-for="(option, index) in poll.options"
-                    :key="index"
-                    type="button"
-                    class="w-full rounded-lg border p-4 text-left disabled:cursor-default"
-                    :class="myChoice === index ? 'border-primary' : 'border-surface'"
-                    :aria-pressed="myChoice === index"
-                    :disabled="busy || poll.status !== 'open' || myChoice === index"
-                    @click="vote(index)"
-                >
-                    <span class="block break-words font-medium">
-                        {{ option }}
-                        <span v-if="myChoice === index" class="text-primary ml-2">
-                            ✓ 내 선택
+                <div v-for="(option, index) in poll.options" :key="index">
+                    <button
+                        type="button"
+                        class="w-full rounded-lg border p-4 text-left disabled:cursor-default"
+                        :class="myChoice === index ? 'border-primary' : 'border-surface'"
+                        :aria-pressed="myChoice === index"
+                        :disabled="busy || poll.status !== 'open' || myChoice === index"
+                        @click="vote(index)"
+                    >
+                        <span class="block break-words font-medium">
+                            {{ option }}
+                            <span v-if="myChoice === index" class="text-primary ml-2">
+                                ✓ 내 선택
+                            </span>
                         </span>
-                    </span>
 
-                    <span class="block text-sm text-muted-color mt-2">
-                        {{ counts[index] }}표
-                        · {{ totalVotes ? Math.round(counts[index] / totalVotes * 100) : 0 }}%
-                    </span>
-                </button>
+                        <span class="block text-sm text-muted-color mt-2">
+                            {{ counts[index] }}표
+                            · {{ totalVotes ? Math.round(counts[index] / totalVotes * 100) : 0 }}%
+                        </span>
+                    </button>
+                    <Button v-if="poll.sourcePostIds" type="button" label="추천 글과 댓글 보기"
+                        text @click="viewedPostId = poll.sourcePostIds[index]" />
+                </div>
             </div>
 
             <p class="text-sm text-muted-color mt-3">
@@ -225,5 +229,7 @@ async function finishPoll() {
         <p v-if="successMessage" role="status" class="text-primary mt-3">
             {{ successMessage }}
         </p>
+        <SourcePostDialog v-if="viewedPostId" :key="viewedPostId" :room-id="roomId"
+            :post-id="viewedPostId" :current-uid="currentUid" @close="viewedPostId = null" />
     </article>
 </template>
