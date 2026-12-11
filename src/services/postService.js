@@ -3,6 +3,7 @@ import {
     addDoc,
     collection,
     doc,
+    getDoc,
     limit,
     onSnapshot,
     orderBy,
@@ -136,6 +137,11 @@ export async function deletePost(roomId, postId, expectedVersion) {
 
         transaction.delete(reference);
     });
+}
+
+export async function getRoomPost(roomId, postId) {
+    const snapshot = await getDoc(doc(db, 'rooms', roomId, 'posts', postId));
+    return snapshot.exists() ? toRoomRecord(snapshot) : null;
 }
 
 export function subscribePosts(roomId, onChange, onError) {
