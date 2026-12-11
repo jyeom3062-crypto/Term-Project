@@ -17,11 +17,16 @@ const props = defineProps({
     }
 });
 
+const emit = defineEmits(['linked-polls']);
 const schedules = ref([]);
+watch(schedules, rows => {
+    emit('linked-polls', new Set(rows.map(row => row.sourcePollId).filter(Boolean)));
+});
 const order = ref('travel');
 const orderedSchedules = computed(() =>
     [...schedules.value].sort(orderStrategies[order.value])
 );
+const sourcePoll = ref(null);
 const sourcePost = ref(null);
 const viewedPostId = ref(null);
 const scheduleActions = ref(null);
@@ -81,25 +86,34 @@ watch(
     { immediate: true }
 );
 
-function startFromPost(post) {
+function startDraft(title, post, candidate) {
     if (saving.value) {
         window.alert('일정을 저장한 후 다시 시도해 주세요.');
         return false;
     }
-    if ((form.title || form.time || form.place || form.note || sourcePost.value)
-        && !window.confirm('작성 중인 일정을 이 게시글로 교체할까요?')) return false;
+    if ((form.title || form.time || form.place || form.note || sourcePost.value || sourcePoll.value)
+        && !window.confirm('작성 중인 일정을 새 내용으로 교체할까요?')) return false;
 
-    form.title = post.title.slice(0, 80).replace(/[\uD800-\uDBFF]$/, '').trimEnd();
+    form.title = title.slice(0, 80).replace(/[\uD800-\uDBFF]$/, '').trimEnd();
     form.time = '';
     form.place = '';
     form.note = '';
     sourcePost.value = post;
+    sourcePoll.value = candidate;
     saveError.value = '';
     successMessage.value = '';
     return true;
 }
 
-defineExpose({ startFromPost });
+function startFromPost(post) {
+    return startDraft(post.title, post, null);
+}
+
+function startFromPoll(candidate) {
+    return startDraft(candidate.poll.options[candidate.index], null, candidate);
+}
+
+defineExpose({ startFromPost, startFromPoll });
 
 async function submitSchedule() {
     if (saving.value) return;
@@ -109,8 +123,13 @@ async function submitSchedule() {
     successMessage.value = '';
 
     try {
-        await createSchedule(props.roomId, { ...form, sourcePostId: sourcePost.value?.id });
+        await createSchedule(props.roomId, {
+            ...form, sourcePostId: sourcePost.value?.id,
+            sourcePollId: sourcePoll.value?.poll.id,
+            sourceChoice: sourcePoll.value?.index
+        });
         sourcePost.value = null;
+        sourcePoll.value = null;
 
         // 같은 날짜에 연속해서 일정을 추가하기 편하도록 날짜는 유지한다.
         form.title = '';
@@ -120,7 +139,9 @@ async function submitSchedule() {
 
         successMessage.value = '일정을 저장했습니다.';
     } catch (error) {
-        if (error.code === 'permission-denied') {
+        if (error.code === 'schedule/already-linked') {
+            saveError.value = error.message;
+        } else if (error.code === 'permission-denied') {
             saveError.value =
                 '일정을 저장할 권한이 없습니다. 방 참여 여부와 Firestore 규칙을 확인해 주세요.';
         } else if (error.code) {
@@ -153,6 +174,10 @@ async function submitSchedule() {
             <h3 class="font-semibold mb-4">일정 추가</h3>
 
             <fieldset :disabled="saving" class="border-0 p-0 m-0 min-w-0">
+                <p v-if="sourcePoll" class="mb-3">
+                    {{ sourcePoll.poll.question }} · {{ sourcePoll.poll.options[sourcePoll.index] }}
+                    <Button type="button" label="연결 해제" text @click="sourcePoll = null" />
+                </p>
                 <p v-if="sourcePost" class="mb-3">
                     원문 게시글 · {{ sourcePost.title }}
                     <Button type="button" label="연결 해제" text @click="sourcePost = null" />
@@ -296,6 +321,8 @@ async function submitSchedule() {
             <li
                 v-for="schedule in orderedSchedules"
                 :key="schedule.id"
+                :id="'schedule-' + schedule.id"
+                tabindex="-1"
                 class="border border-surface rounded-xl p-5"
             >
                 <div class="flex flex-wrap items-center gap-3 mb-3">

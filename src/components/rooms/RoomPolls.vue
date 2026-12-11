@@ -7,7 +7,9 @@ import {
     subscribePolls
 } from '@/services/pollService';
 
+const emit = defineEmits(['schedule-poll', 'show-schedule']);
 const props = defineProps({
+    linkedPollIds: { type: Set, required: true },
     roomId: { type: String, required: true },
     currentUid: { type: String, required: true }
 });
@@ -195,6 +197,9 @@ async function submitPoll() {
                     :room-id="roomId"
                     :current-uid="currentUid"
                     :poll="poll"
+                    :linked="linkedPollIds.has(poll.id)"
+                    @schedule-poll="emit('schedule-poll', $event)"
+                    @show-schedule="emit('show-schedule', poll.id)"
                 />
             </div>
         </section>

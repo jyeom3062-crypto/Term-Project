@@ -91,20 +91,28 @@ export async function createSchedule(roomId, input) {
     const user = requireUser();
     const fields = validatedInput(input);
 
-    const result = await addDoc(
-        collection(db, 'rooms', roomId, 'schedules'),
-        {
-            ...fields,
-            ...(input.sourcePostId ? { sourcePostId: input.sourcePostId } : {}),
-            createdBy: user.uid,
-            createdAt: serverTimestamp(),
-            updatedBy: user.uid,
-            updatedAt: serverTimestamp(),
-            version: 1
-        }
-    );
+    const schedules = collection(db, 'rooms', roomId, 'schedules');
+    const record = {
+        ...fields,
+        ...(input.sourcePostId ? { sourcePostId: input.sourcePostId } : {}),
+        createdBy: user.uid,
+        createdAt: serverTimestamp(),
+        updatedBy: user.uid,
+        updatedAt: serverTimestamp(),
+        version: 1
+    };
+    if (!input.sourcePollId) return (await addDoc(schedules, record)).id;
 
-    return result.id;
+    const target = doc(schedules, 'poll-' + input.sourcePollId);
+    await runTransaction(db, async transaction => {
+        if ((await transaction.get(target)).exists()) {
+            throw scheduleError('schedule/already-linked', '이미 확정된 투표입니다. 투표 탭에서 확정 일정을 확인해 주세요.');
+        }
+        transaction.set(target, {
+            ...record, sourcePollId: input.sourcePollId, sourceChoice: input.sourceChoice
+        });
+    });
+    return target.id;
 }
 
 export async function updateSchedule(

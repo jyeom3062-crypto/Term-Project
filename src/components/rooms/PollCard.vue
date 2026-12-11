@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { countChoices } from '@/utils/pollResults.mjs';
+import { countChoices, leadingChoices } from '@/utils/pollResults.mjs';
 import {
     castVote,
     closePoll,
@@ -8,7 +8,9 @@ import {
     subscribeVotes
 } from '@/services/pollService';
 
+const emit = defineEmits(['schedule-poll', 'show-schedule']);
 const props = defineProps({
+    linked: Boolean,
     roomId: { type: String, required: true },
     currentUid: { type: String, required: true },
     poll: { type: Object, required: true }
@@ -27,6 +29,8 @@ const myChoice = computed(() =>
 );
 
 const counts = computed(() => countChoices(props.poll.options, votes.value));
+
+const leaders = computed(() => leadingChoices(counts.value));
 
 const totalVotes = computed(() =>
     counts.value.reduce((total, count) => total + count, 0)
@@ -185,9 +189,20 @@ async function finishPoll() {
                 {{
                     poll.status === 'open'
                         ? '선택지를 누르면 저장됩니다. 마감 전에는 다른 선택지로 바꿀 수 있습니다.'
-                        : '마감된 투표입니다. 결과만 확인할 수 있습니다.'
+                        : '마감된 투표입니다.'
                 }}
             </p>
+        </div>
+
+        <div v-if="poll.status === 'closed' && !poll.pending" class="mt-4">
+            <Button v-if="linked" label="확정 일정 보기" @click="emit('show-schedule')" />
+            <template v-else-if="!loading && !listError">
+                <p v-if="leaders.length > 1">동률입니다. 일정으로 확정할 선택지를 골라 주세요.</p>
+                <p v-else-if="!leaders.length">참여한 표가 없어 확정할 결과가 없습니다.</p>
+                <Button v-for="index in leaders" :key="index" outlined class="mr-2 mt-2"
+                    :label="poll.options[index] + ' 일정으로 확정'"
+                    @click="emit('schedule-poll', { poll, index })" />
+            </template>
         </div>
 
         <Button
