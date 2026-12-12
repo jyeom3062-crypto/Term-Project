@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { orderedExpenses, moveExpense } from '@/utils/expenseOrder.mjs';
 import RoomContent from './RoomContent.vue';
 import { categories, currencies, expenseTotals, money, localDate, amountInput } from '@/utils/expenses.mjs';
@@ -28,7 +28,6 @@ const visible = computed(() => ordered.value.filter(row => !filter.value || row.
 const drag = ref(null);
 
 watch(orderKey, key => {
-    drag.value = null;
     orderWarning.value = '';
     manualIds.value = [];
     sortBy.value = 'amount';
@@ -64,25 +63,91 @@ function move(from, to) {
     rememberOrder();
 }
 
+const edgeSize = 32;
+let frame = 0;
+let lastTick = 0;
+
+function stopDrag() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    drag.value = null;
+    window.removeEventListener('blur', stopDrag);
+}
+
+onBeforeUnmount(stopDrag);
+
 function startDrag(event, id) {
-    if (!event.isPrimary || event.button !== 0 || visible.value.length < 2) return;
+    if (drag.value || !event.isPrimary || event.button !== 0 || visible.value.length < 2) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.value = { pointer: event.pointerId, from: id, to: id };
+    const list = event.currentTarget.closest('[data-expense-id]').parentElement;
+    drag.value = {
+        pointer: event.pointerId, from: id, to: id, list,
+        topInset: Math.max(edgeSize, document.querySelector('.layout-topbar')?.getBoundingClientRect().bottom ?? 0),
+        startY: event.clientY, y: event.clientY, x: event.clientX
+    };
+    window.addEventListener('blur', stopDrag);
+}
+
+function edgeSpeed(state) {
+    // A stationary press near the edge must not start scrolling.
+    const distance = state.y - state.startY;
+    if (distance < -6 && state.y < edgeSize) return -Math.min(1, (edgeSize - state.y) / edgeSize);
+    if (distance > 6 && state.y > window.innerHeight - edgeSize) {
+        return Math.min(1, (state.y - window.innerHeight + edgeSize) / edgeSize);
+    }
+    return 0;
+}
+
+function updateTarget(state) {
+    const first = state.list.querySelector('[data-expense-id]');
+    const last = state.list.querySelector('[data-expense-id]:last-of-type');
+    if (!first || !last) return;
+    const top = first.getBoundingClientRect();
+    const bottom = last.getBoundingClientRect();
+    const x = Math.max(top.left + 1, Math.min(top.right - 1, state.x));
+    const y = Math.max(0, Math.min(window.innerHeight - 1, state.y));
+    // Look through the fixed header and keep the end rows reachable at the page limits.
+    const row = document.elementsFromPoint(x, y).find(el => el.hasAttribute('data-expense-id') && state.list.contains(el));
+    state.to = row?.dataset.expenseId;
+    if (y < top.top && edgeSpeed(state) < 0) state.to = first.dataset.expenseId;
+    if (y >= bottom.bottom && edgeSpeed(state) > 0) state.to = last.dataset.expenseId;
+    return { top: top.top, bottom: bottom.bottom };
+}
+
+function scrollAtEdge(now) {
+    frame = 0;
+    const state = drag.value;
+    if (!state) return;
+    const speed = edgeSpeed(state);
+    if (!speed) return;
+    const bounds = updateTarget(state);
+    if (!bounds) return;
+    const remaining = speed < 0 ? state.topInset - bounds.top : bounds.bottom - window.innerHeight + edgeSize;
+    if (remaining <= 0) return;
+    const step = Math.min(remaining, Math.max(1, Math.abs(speed) * 0.62 * Math.min(32, now - lastTick)));
+    lastTick = now;
+    const before = window.scrollY;
+    window.scrollBy({ top: Math.sign(speed) * step, behavior: 'instant' });
+    if (window.scrollY !== before) frame = requestAnimationFrame(scrollAtEdge);
 }
 
 function trackDrag(event) {
-    if (drag.value?.pointer !== event.pointerId) return;
-    const { clientX, clientY } = event;
-    const target = document.elementFromPoint(clientX, clientY)?.closest('[data-expense-id]');
-    drag.value.to = target?.dataset.expenseId;
-    if (clientY < 48 || clientY > window.innerHeight - 48) window.scrollBy(0, clientY < 48 ? -16 : 16);
+    const state = drag.value;
+    if (state?.pointer !== event.pointerId) return;
+    state.x = event.clientX;
+    state.y = event.clientY;
+    updateTarget(state);
+    if (!frame && edgeSpeed(state)) {
+        lastTick = performance.now();
+        frame = requestAnimationFrame(scrollAtEdge);
+    }
 }
 
 function finishDrag(event) {
     if (drag.value?.pointer !== event.pointerId) return;
     trackDrag(event);
     const { from, to } = drag.value;
-    drag.value = null;
+    stopDrag();
     move(from, to);
 }
 
@@ -104,7 +169,7 @@ function message(e) {
 watch([ledger, retry], ([target], previous, onCleanup) => {
     rows.value = [];
     filter.value = '';
-    drag.value = null;
+    stopDrag();
     draft.value = {};
     original.value = null;
     mode.value = '';
@@ -219,10 +284,11 @@ async function save() {
                         <button v-if="visible.length > 1" type="button" class="touch-none select-none cursor-grab active:cursor-grabbing p-2 rounded-lg text-muted-color hover:text-primary"
                             :aria-label="(index + 1) + '번째 지출 순서 변경'" aria-keyshortcuts="ArrowUp ArrowDown"
                             @pointerdown="startDrag($event, row.id)" @pointermove="trackDrag" @pointerup="finishDrag"
-                            @lostpointercapture="drag = null" @pointercancel="drag = null"
+                            @touchstart.prevent @touchmove.prevent @contextmenu.prevent
+                            @lostpointercapture="stopDrag" @pointercancel="stopDrag"
                             @keydown.up.prevent="move(row.id, visible[index - 1]?.id)"
                             @keydown.down.prevent="move(row.id, visible[index + 1]?.id)">
-                            <i class="pi pi-bars" aria-hidden="true"></i>
+                            <i class="pi pi-bars pointer-events-none" aria-hidden="true"></i>
                         </button>
                         <span class="text-muted-color">{{ row.date }}</span>
                         <span class="font-semibold text-primary">{{ categories[row.category] }}</span>
