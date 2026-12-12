@@ -1,4 +1,5 @@
 <script setup>
+import PhotoTextArea from './PhotoTextArea.vue';
 import ScheduleTimeFields from './ScheduleTimeFields.vue';
 import { timeOptions } from '@/utils/travelTime.mjs';
 import { reactive, ref } from 'vue';
@@ -27,6 +28,7 @@ const headers = { create: '일정 추가', edit: '일정 수정', delete: '일�
 const labels = { create: '일정 저장', edit: '수정 저장', delete: '삭제' };
 const results = { create: '일정을 저장했습니다.', edit: '일정을 수정했습니다.', delete: '일정을 삭제했습니다.' };
 const target = ref(null);
+const processingPhoto = ref(false);
 const busy = ref(false);
 const blocked = ref(false);
 const errorMessage = ref('');
@@ -37,6 +39,7 @@ const form = reactive({
     time: '',
     endTime: '',
     place: '',
+    photo: '',
     note: ''
 });
 
@@ -62,6 +65,7 @@ function open(action, schedule) {
         time: timeOptions.includes(schedule.time) ? schedule.time : '',
         endTime: schedule.endTime ?? '',
         place: schedule.place,
+        photo: schedule.photo ?? '',
         note: schedule.note
     });
 
@@ -74,7 +78,7 @@ function open(action, schedule) {
 const submitCommand = new SingleFlightCommand({ execute: submitOnce });
 
 async function submitOnce() {
-    if (!visible.value || blocked.value || !target.value) return;
+    if (processingPhoto.value || !visible.value || blocked.value || !target.value) return;
 
     busy.value = true;
     errorMessage.value = '';
@@ -179,13 +183,16 @@ defineExpose({ open });
                         <label for="edit-note" class="block mb-2">
                             메모
                         </label>
-                        <textarea
+                        <PhotoTextArea optional
+                            v-model:photo="form.photo"
+                            v-model:processing="processingPhoto"
+                            :disabled="busy"
                             id="edit-note"
                             v-model="form.note"
                             rows="4"
                             maxlength="1000"
                             :class="inputClass"
-                        ></textarea>
+                        />
                     </div>
                 </div>
 
@@ -229,7 +236,7 @@ defineExpose({ open });
                     :label="labels[mode]"
                     :severity="mode === 'delete' ? 'danger' : 'primary'"
                     :loading="busy"
-                    :disabled="busy || blocked"
+                    :disabled="busy || processingPhoto || blocked"
                 />
             </div>
         </form>

@@ -1,4 +1,5 @@
 <script setup>
+import PhotoTextArea from './PhotoTextArea.vue';
 import ScheduleTimeFields from './ScheduleTimeFields.vue';
 import { timeLabel } from '@/utils/travelTime.mjs';
 import RoomContent from './RoomContent.vue';
@@ -45,6 +46,7 @@ const loading = ref(true);
 const listError = ref('');
 const retryCount = ref(0);
 
+const processingPhoto = ref(false);
 const saving = ref(false);
 const saveError = ref('');
 const successMessage = ref('');
@@ -55,6 +57,7 @@ const form = reactive({
     time: '',
     endTime: '',
     place: '',
+    photo: '',
     note: ''
 });
 
@@ -99,11 +102,15 @@ watch(
 );
 
 function startDraft(title, post, candidate) {
+    if (processingPhoto.value) {
+        window.alert('사진 압축이 끝난 후 다시 시도해 주세요.');
+        return false;
+    }
     if (saving.value) {
         window.alert('일정을 저장한 후 다시 시도해 주세요.');
         return false;
     }
-    if ((form.title || form.time || form.endTime || form.place || form.note || sourcePost.value || sourcePoll.value)
+    if ((form.title || form.time || form.endTime || form.place || form.note || form.photo || sourcePost.value || sourcePoll.value)
         && !window.confirm('작성 중인 일정을 새 내용으로 교체할까요?')) return false;
 
     form.title = title.slice(0, 80).replace(/[\uD800-\uDBFF]$/, '').trimEnd();
@@ -111,6 +118,7 @@ function startDraft(title, post, candidate) {
     form.endTime = '';
     form.place = '';
     form.note = '';
+    form.photo = '';
     sourcePost.value = post;
     sourcePoll.value = candidate;
     saveError.value = '';
@@ -134,7 +142,7 @@ function revealSchedule(id) {
 defineExpose({ startFromPost, startFromPoll, revealSchedule, schedules, loading, listError });
 
 async function submitSchedule() {
-    if (saving.value) return;
+    if (saving.value || processingPhoto.value) return;
 
     saving.value = true;
     saveError.value = '';
@@ -155,6 +163,7 @@ async function submitSchedule() {
         form.endTime = '';
         form.place = '';
         form.note = '';
+        form.photo = '';
 
         successMessage.value = '일정을 저장했습니다.';
     } catch (error) {
@@ -250,14 +259,17 @@ async function submitSchedule() {
                         <label for="schedule-note" class="block mb-2">
                             메모
                         </label>
-                        <textarea
+                        <PhotoTextArea optional
+                            v-model:photo="form.photo"
+                            v-model:processing="processingPhoto"
+                            :disabled="saving"
                             id="schedule-note"
                             v-model="form.note"
                             rows="3"
                             maxlength="1000"
                             placeholder="이동 방법이나 준비할 내용을 적어 주세요."
                             class="w-full rounded-md border border-surface bg-surface-0 dark:bg-surface-950 text-color px-3 py-2"
-                        ></textarea>
+                        />
                     </div>
                 </div>
 
@@ -267,7 +279,7 @@ async function submitSchedule() {
                         label="일정 저장"
                         icon="pi pi-plus"
                         :loading="saving"
-                        :disabled="saving || loading || !!listError"
+                        :disabled="saving || processingPhoto || loading || !!listError"
                     />
                 </div>
             </fieldset>
@@ -370,7 +382,7 @@ async function submitSchedule() {
                     </a>
                 </p>
 
-                <RoomContent v-if="schedule.note" class="mt-3" :text="schedule.note" />
+                <RoomContent v-if="schedule.note || schedule.photo" :photo="schedule.photo" class="mt-3" :text="schedule.note" />
                 <Button
                     v-if="schedule.sourcePostId"
                     label="원문 게시글 보기"

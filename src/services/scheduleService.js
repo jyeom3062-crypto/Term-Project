@@ -1,7 +1,9 @@
+import { validRoomPhotos } from '../utils/roomContent.mjs';
 import { checkTimeRange, scheduleEnd } from '../utils/travelTime.mjs';
 import { toRoomRecord } from '../adapters/firestoreRecord.mjs';
 import {
     addDoc,
+    deleteField,
     collection,
     doc,
     onSnapshot,
@@ -39,7 +41,8 @@ function validatedInput(input) {
         throw new Error('메모는 1,000자 이내로 입력해 주세요.');
     }
 
-    return { title, date, time, endTime, place, note };
+    if (input.photo && !validRoomPhotos(input.photo)) throw new Error('첨부 사진을 확인해 주세요.');
+    return { title, date, time, endTime, place, note, ...(input.photo ? { photo: input.photo } : {}) };
 }
 
 function scheduleError(code, message) {
@@ -116,6 +119,7 @@ export async function updateSchedule(
 
         transaction.update(reference, {
             ...fields,
+            ...(input.photo === '' ? { photo: deleteField() } : {}),
             updatedBy: user.uid,
             updatedAt: serverTimestamp(),
             version: expectedVersion + 1
