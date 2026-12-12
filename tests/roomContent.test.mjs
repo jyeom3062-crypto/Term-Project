@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isRoomPhoto, splitLinks } from '../src/utils/roomContent.mjs';
+import { isRoomPhoto, roomPhotos, validRoomPhotos, splitLinks } from '../src/utils/roomContent.mjs';
 
 test('한글, 줄바꿈과 문장부호는 보존하고 URL만 연결한다', () => {
     const text = '추천 (https://example.com/a(b)?v=1&x=2).\nwww.example.org, http://example.net';
@@ -23,4 +23,22 @@ test('사진 형식과 크기 제한을 확인한다', () => {
     assert.equal(isRoomPhoto('data:image/svg+xml;base64,PHN2Zz4='), false);
     assert.equal(isRoomPhoto('https://example.org/image.jpg'), false);
     assert.equal(isRoomPhoto(undefined), false);
+});
+
+test('기존 한 장짜리 첨부와 1~4장 목록을 표시한다', () => {
+    const photo = 'data:image/jpeg;base64,/9j/4AAQ';
+    assert.deepEqual(roomPhotos(photo), [photo]);
+    assert.deepEqual(roomPhotos(undefined), []);
+    for (let i = 1; i <= 4; i++) {
+        const items = Array(i).fill(photo);
+        assert.deepEqual(roomPhotos(items), items);
+    }
+});
+
+test('빈 사진 목록, 5장 이상, 잘못된 항목은 허용하지 않는다', () => {
+    const photo = 'data:image/jpeg;base64,/9j/4AAQ';
+    for (const items of [[], Array(5).fill(photo), [photo, 'bad'], [[photo]], [photo, photo, photo, null]]) {
+        assert.equal(validRoomPhotos(items), false);
+        assert.deepEqual(roomPhotos(items), []);
+    }
 });

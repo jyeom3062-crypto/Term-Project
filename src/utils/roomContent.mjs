@@ -5,6 +5,19 @@ export function isRoomPhoto(value) {
         && /^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+={0,2}$/.test(value);
 }
 
+export const MAX_PHOTOS = 4;
+
+export function validRoomPhotos(value) {
+    if (!Array.isArray(value)) return isRoomPhoto(value);
+    return value.length > 0 && value.length <= MAX_PHOTOS && Array.from(value).every(isRoomPhoto);
+}
+
+// Older records and single attachments use a single JPEG string.
+export function roomPhotos(value) {
+    if (!validRoomPhotos(value)) return [];
+    return Array.isArray(value) ? value : [value];
+}
+
 export function splitLinks(text) {
     const parts = [];
     let offset = 0;
