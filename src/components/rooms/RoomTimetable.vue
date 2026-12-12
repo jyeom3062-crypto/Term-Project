@@ -174,7 +174,7 @@ function manage(action) {
                 <h3 class="text-lg font-semibold break-words">{{ selected.title }}</h3>
                 <p class="mt-2">{{ selected.date }} · {{ timeLabel(selected) }}</p>
                 <p v-if="selected.place" class="mt-3 break-words">{{ selected.place }}</p>
-                <RoomContent v-if="selected.note" class="mt-3" :text="selected.note" />
+                <RoomContent v-if="selected.note || selected.photo" class="mt-3" :text="selected.note" :photo="selected.photo" />
                 <div class="flex justify-end gap-2 mt-5">
                     <Button label="수정" :disabled="selected.pending" @click="manage('edit')" />
                     <Button label="삭제" severity="danger" outlined :disabled="selected.pending" @click="manage('delete')" />
