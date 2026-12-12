@@ -4,6 +4,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { nextTick, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
+import RoomPacking from '@/components/rooms/RoomPacking.vue';
 import RoomTimetable from '@/components/rooms/RoomTimetable.vue';
 import RoomSchedule from '@/components/rooms/RoomSchedule.vue';
 import { auth } from '@/firebase';
@@ -302,6 +303,10 @@ function retry() {
                             투표
                             <OpenPollCount :room-id="room.id" :current-uid="currentUid" />
                         </Tab>
+                        <Tab value="packing">
+                            <i class="pi pi-check-square mr-2" aria-hidden="true"></i>
+                            준비물
+                        </Tab>
                     </TabList>
 
                     <TabPanels>
@@ -342,6 +347,15 @@ function retry() {
                                 :key="`${room.id}:${currentUid}`"
                                 :room-id="room.id"
                                 :current-uid="currentUid"
+                            />
+                        </TabPanel>
+                        <TabPanel value="packing">
+                            <RoomPacking
+                                v-if="activeTab === 'packing'"
+                                :key="`${room.id}:${currentUid}`"
+                                :room-id="room.id"
+                                :current-uid="currentUid"
+                                :is-owner="room.ownerId === currentUid"
                             />
                         </TabPanel>
                     </TabPanels>
