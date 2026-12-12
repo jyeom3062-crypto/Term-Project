@@ -239,6 +239,32 @@ service cloud.firestore {
                 && resource.data.createdBy == request.auth.uid;
         }
 
+        match /rooms/{roomId}/notes/{noteId} {
+            function member() {
+                return signedIn() && request.auth.uid in get(
+                    /databases/$(database)/documents/rooms/$(roomId)
+                ).data.memberIds;
+            }
+
+            function validNote(data) {
+                return data.keys().hasOnly(['title', 'body', 'createdBy', 'updatedAt', 'version'])
+                    && data.title is string && data.title.size() <= 120
+                    && data.body is string && data.body.size() <= 50000
+                    && (data.title.matches('.*\\S.*') || data.body.matches('(?s).*\\S.*'))
+                    && data.version is int && data.updatedAt == request.time;
+            }
+
+            allow read: if member();
+            allow create: if member() && validNote(request.resource.data)
+                && request.resource.data.createdBy == request.auth.uid
+                && request.resource.data.version == 1;
+            allow update: if member() && validNote(request.resource.data)
+                && request.resource.data.createdBy == resource.data.createdBy
+                && request.resource.data.version == resource.data.version + 1;
+            allow delete: if member() && (resource.data.createdBy == request.auth.uid
+                || get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerId == request.auth.uid);
+        }
+
         match /rooms/{roomId}/packing/{itemId} {
             function member() {
                 return signedIn() && request.auth.uid in get(
