@@ -134,6 +134,15 @@ service cloud.firestore {
             }
         }
 
+        function validBody(data, maxLength) {
+            return data.content is string
+                && data.content.size() <= maxLength
+                && (data.content.matches('[\\s\\S]*\\S[\\s\\S]*') || 'photo' in data)
+                && (!('photo' in data) || (data.photo is string
+                    && data.photo.size() <= 180000
+                    && data.photo.matches('^data:image/jpeg;base64,/9j/[A-Za-z0-9+/]+={0,2}$')));
+        }
+
         match /rooms/{roomId}/posts/{postId}/comments/{commentId} {
             function canAccessComments() {
                 return signedIn()
@@ -153,12 +162,9 @@ service cloud.firestore {
                         'content', 'createdBy', 'createdAt'
                     ])
                     && data.keys().hasOnly([
-                        'content', 'createdBy', 'createdAt'
+                        'content', 'photo', 'createdBy', 'createdAt'
                     ])
-                    && data.content is string
-                    && data.content.size() >= 1
-                    && data.content.size() <= 1000
-                    && data.content.matches('[\\s\\S]*\\S[\\s\\S]*')
+                    && validBody(data, 1000)
                     && data.createdBy == request.auth.uid
                     && data.createdAt is timestamp
                     && data.createdAt == request.time;
@@ -189,17 +195,14 @@ service cloud.firestore {
                         'createdBy', 'createdAt', 'updatedAt', 'version'
                     ])
                     && data.keys().hasOnly([
-                        'title', 'content', 'category',
+                        'title', 'content', 'photo', 'category',
                         'createdBy', 'createdAt', 'updatedAt', 'version'
                     ])
                     && data.title is string
                     && data.title.size() >= 1
                     && data.title.size() <= 100
                     && data.title.matches('.*\\S.*')
-                    && data.content is string
-                    && data.content.size() >= 1
-                    && data.content.size() <= 5000
-                    && data.content.matches('[\\s\\S]*\\S[\\s\\S]*')
+                    && validBody(data, 5000)
                     && data.category is string
                     && data.category in [
                         'place', 'food', 'stay', 'transport', 'other'
@@ -226,7 +229,7 @@ service cloud.firestore {
                 && request.resource.data.createdAt == resource.data.createdAt
                 && request.resource.data.diff(resource.data)
                     .affectedKeys().hasOnly([
-                        'title', 'content', 'category',
+                        'title', 'content', 'category', 'photo',
                         'updatedAt', 'version'
                     ])
                 && request.resource.data.version

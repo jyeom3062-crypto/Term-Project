@@ -1,3 +1,4 @@
+import { isRoomPhoto } from '../utils/roomContent.mjs';
 import {
     collection,
     doc,
@@ -11,7 +12,7 @@ import {
 
 import { auth, db } from '@/firebase';
 
-export async function createComment(roomId, postId, rawContent) {
+export async function createComment(roomId, postId, rawContent, photo = '') {
     const user = auth.currentUser;
 
     if (!user) {
@@ -20,8 +21,9 @@ export async function createComment(roomId, postId, rawContent) {
 
     const content = rawContent.trim();
 
-    if (!content || content.length > 1000) {
-        throw new Error('댓글을 1~1,000자로 입력해 주세요.');
+    if (photo && !isRoomPhoto(photo)) throw new Error('첨부 사진을 확인해 주세요.');
+    if ((!content && !photo) || content.length > 1000) {
+        throw new Error('댓글을 1,000자 이내로 입력하거나 사진을 첨부해 주세요.');
     }
 
     const postRef = doc(db, 'rooms', roomId, 'posts', postId);
@@ -42,6 +44,7 @@ export async function createComment(roomId, postId, rawContent) {
 
         transaction.set(commentRef, {
             content,
+            ...(photo ? { photo } : {}),
             createdBy: user.uid,
             createdAt: serverTimestamp()
         });

@@ -1,4 +1,6 @@
 <script setup>
+import RoomContent from './RoomContent.vue';
+import PhotoTextArea from './PhotoTextArea.vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { MAX_CANDIDATES, recentCandidateIds } from '@/utils/candidatePoll.mjs';
 import {
@@ -9,6 +11,7 @@ import {
 import PostActions from '@/components/rooms/PostActions.vue';
 import PostComments from '@/components/rooms/PostComments.vue';
 
+const processingPhoto = ref(false);
 const props = defineProps({
     isOwner: Boolean,
     pinnedPostId: String,
@@ -46,6 +49,7 @@ const successMessage = ref('');
 const form = reactive({
     category: 'other',
     title: '',
+    photo: '',
     content: ''
 });
 
@@ -93,7 +97,7 @@ watch(
 );
 
 async function submitPost() {
-    if (saving.value || loading.value || listError.value) return;
+    if (processingPhoto.value || saving.value || loading.value || listError.value) return;
 
     saving.value = true;
     saveError.value = '';
@@ -104,6 +108,7 @@ async function submitPost() {
 
         form.title = '';
         form.content = '';
+        form.photo = '';
         form.category = 'other';
 
         successMessage.value = '게시글을 등록했습니다.';
@@ -189,17 +194,18 @@ function onPostCompleted(message) {
 
                     <div>
                         <label for="post-content" class="block mb-2">
-                            내용 *
+                            내용 또는 사진 *
                         </label>
-                        <textarea
+                        <PhotoTextArea
+                            v-model:photo="form.photo"
+                            v-model:processing="processingPhoto"
                             id="post-content"
                             v-model="form.content"
                             rows="6"
                             maxlength="5000"
                             placeholder="추천 이유, 가격, 이동 방법 등을 적어 주세요."
                             :class="inputClass"
-                            required
-                        ></textarea>
+                        />
                         <p class="text-sm text-muted-color text-right mt-1">
                             {{ form.content.length }} / 5,000
                         </p>
@@ -212,7 +218,7 @@ function onPostCompleted(message) {
                         label="글 등록"
                         icon="pi pi-pencil"
                         :loading="saving"
-                        :disabled="saving || loading || !!listError"
+                        :disabled="processingPhoto || saving || loading || !!listError"
                     />
                 </div>
             </fieldset>
@@ -327,9 +333,7 @@ function onPostCompleted(message) {
                         {{ post.title }}
                     </h3>
 
-                    <p class="mt-3 whitespace-pre-wrap break-words">
-                        {{ post.content }}
-                    </p>
+                    <RoomContent class="mt-3" :text="post.content" :photo="post.photo" />
 
                     <Button
                         v-if="['place', 'food'].includes(post.category)"

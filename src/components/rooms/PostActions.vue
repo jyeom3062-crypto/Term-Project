@@ -1,4 +1,5 @@
 <script setup>
+import PhotoTextArea from './PhotoTextArea.vue';
 import { reactive, ref } from 'vue';
 import { PostEditor } from '@/commands/roomEditor.mjs';
 import {
@@ -7,6 +8,7 @@ import {
     deletePost
 } from '@/services/postService';
 
+const processingPhoto = ref(false);
 const props = defineProps({
     roomId: {
         type: String,
@@ -28,6 +30,7 @@ const errorMessage = ref('');
 const form = reactive({
     category: 'other',
     title: '',
+    photo: '',
     content: ''
 });
 
@@ -49,6 +52,7 @@ function open(action, post) {
     Object.assign(form, {
         category: post.category,
         title: post.title,
+        photo: post.photo ?? '',
         content: post.content
     });
 
@@ -58,7 +62,7 @@ function open(action, post) {
 }
 
 async function submit() {
-    if (busy.value || blocked.value || !target.value) return;
+    if (processingPhoto.value || busy.value || blocked.value || !target.value) return;
 
     busy.value = true;
     errorMessage.value = '';
@@ -148,16 +152,17 @@ defineExpose({ open });
 
                     <div>
                         <label for="edit-post-content" class="block mb-2">
-                            내용 *
+                            내용 또는 사진 *
                         </label>
-                        <textarea
+                        <PhotoTextArea
+                            v-model:photo="form.photo"
+                            v-model:processing="processingPhoto"
                             id="edit-post-content"
                             v-model="form.content"
                             rows="8"
                             maxlength="5000"
                             :class="inputClass"
-                            required
-                        ></textarea>
+                        />
                         <p class="text-sm text-muted-color text-right mt-1">
                             {{ form.content.length }} / 5,000
                         </p>
@@ -204,7 +209,7 @@ defineExpose({ open });
                     :label="mode === 'edit' ? '수정 저장' : '삭제'"
                     :severity="mode === 'edit' ? 'primary' : 'danger'"
                     :loading="busy"
-                    :disabled="busy || blocked"
+                    :disabled="processingPhoto || busy || blocked"
                 />
             </div>
         </form>
