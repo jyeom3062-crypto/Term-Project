@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { scheduleEnd, timeOptions } from '@/utils/travelTime.mjs';
+import { DAY, minutes, scheduleEnd, timeOptions } from '@/utils/travelTime.mjs';
 
 const props = defineProps({ creating: Boolean });
 const time = defineModel('time', { type: String, required: true });
@@ -11,9 +11,22 @@ const duration = ref(null);
 const automaticEnd = computed(() => props.creating ? scheduleEnd(time.value) : '');
 const effectiveEnd = computed(() => endTime.value || automaticEnd.value);
 
-function chooseDuration(value) {
-    duration.value = value;
-    endTime.value = scheduleEnd(time.value, value);
+// The automatic ten-minute preview is only a fallback, not the first increment.
+const selectedMinutes = computed(() => {
+    if (!time.value || !endTime.value) return 0;
+    return (minutes(endTime.value) - minutes(time.value) + DAY) % DAY;
+});
+
+function addDuration(value) {
+    const total = selectedMinutes.value + value;
+    if (!time.value || total >= DAY) return;
+    duration.value = total;
+    endTime.value = scheduleEnd(time.value, total);
+}
+
+function resetDuration() {
+    duration.value = null;
+    endTime.value = '';
 }
 
 watch(time, start => {
@@ -38,13 +51,16 @@ watch(time, start => {
                 <option v-for="value in timeOptions" :key="value" :value="value">{{ value }}</option>
             </select>
         </label>
-        <div v-if="creating" role="group" aria-label="시작 시각 기준 종료 시각 설정" class="col-span-2 grid grid-cols-3 gap-2">
-            <button v-for="value in [10, 30, 60]" :key="value" type="button" :disabled="!time"
-                :aria-pressed="duration === value" @click="chooseDuration(value)"
-                class="rounded-md border py-2 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-                :class="duration === value ? 'border-primary bg-primary text-primary-contrast' : 'border-surface text-primary'">
+        <div v-if="creating" role="group" aria-label="일정 시간 더하기" class="col-span-2 grid grid-cols-3 gap-2">
+            <button v-for="value in [10, 30, 60]" :key="value" type="button"
+                :disabled="!time || selectedMinutes + value >= DAY" @click="addDuration(value)"
+                class="rounded-md border border-surface text-primary py-2 font-medium disabled:opacity-50 disabled:cursor-not-allowed">
                 {{ value === 60 ? '+1시간' : '+' + value + '분' }}
             </button>
+            <div v-if="time && endTime" class="col-span-3 flex items-center justify-between text-sm">
+                <span aria-live="polite">총 {{ selectedMinutes }}분</span>
+                <button type="button" class="text-primary font-medium py-1" @click="resetDuration">초기화</button>
+            </div>
         </div>
         <p v-if="time && effectiveEnd && effectiveEnd < time" role="status" class="col-span-2 text-primary">
             다음 날 {{ effectiveEnd }}에 종료됩니다.
