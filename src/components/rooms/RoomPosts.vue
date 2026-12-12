@@ -9,6 +9,9 @@ import PostActions from '@/components/rooms/PostActions.vue';
 import PostComments from '@/components/rooms/PostComments.vue';
 
 const props = defineProps({
+    isOwner: Boolean,
+    pinnedPostId: String,
+    changingNotice: Boolean,
     roomId: {
         type: String,
         required: true
@@ -20,7 +23,7 @@ const props = defineProps({
 });
 
 const posts = ref([]);
-const emit = defineEmits(['schedule-post', 'candidate-poll']);
+const emit = defineEmits(['schedule-post', 'candidate-poll', 'pin']);
 const candidateIds = ref([]);
 const candidates = computed(() => candidateIds.value
     .map(id => posts.value.find(post => post.id === id && !post.pending))
@@ -270,6 +273,20 @@ function onPostCompleted(message) {
                     class="border border-surface rounded-xl p-5"
                 >
                     <div class="flex flex-wrap items-center gap-3 mb-3">
+                        <span v-if="pinnedPostId === post.id" class="font-semibold text-primary">
+                            <i class="pi pi-megaphone" aria-hidden="true"></i> 공지
+                        </span>
+                        <Button
+                            v-else-if="isOwner"
+                            type="button"
+                            :label="pinnedPostId ? '이 글로 공지 교체' : '공지로 고정'"
+                            icon="pi pi-megaphone"
+                            severity="secondary"
+                            size="small"
+                            outlined
+                            :disabled="changingNotice || post.pending"
+                            @click="emit('pin', post.id)"
+                        />
                         <span class="font-semibold text-primary">
                             {{ POST_CATEGORIES[post.category] ?? '기타' }}
                         </span>

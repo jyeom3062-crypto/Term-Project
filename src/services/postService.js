@@ -2,6 +2,7 @@ import { toRoomRecord } from '../adapters/firestoreRecord.mjs';
 import {
     addDoc,
     collection,
+    deleteField,
     doc,
     getDoc,
     limit,
@@ -135,8 +136,21 @@ export async function deletePost(roomId, postId, expectedVersion) {
 
         assertEditable(snapshot, user.uid, expectedVersion);
 
+        const roomRef = doc(db, 'rooms', roomId);
+        const room = await transaction.get(roomRef);
+        if (room.data()?.pinnedPostId === postId) {
+            transaction.update(roomRef, { pinnedPostId: deleteField() });
+        }
         transaction.delete(reference);
     });
+}
+
+export function subscribeNoticePost(roomId, postId, onChange, onError) {
+    const post = doc(db, 'rooms', roomId, 'posts', postId);
+    return onSnapshot(post, { includeMetadataChanges: true }, snapshot => {
+        if (snapshot.metadata.fromCache) return;
+        onChange(snapshot.exists() ? toRoomRecord(snapshot) : null);
+    }, onError);
 }
 
 export async function getRoomPost(roomId, postId) {

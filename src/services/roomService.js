@@ -3,6 +3,7 @@ import {
     addDoc,
     arrayUnion,
     collection,
+    deleteField,
     doc,
     onSnapshot,
     query,
@@ -127,6 +128,24 @@ export const joinRoomByCode = createRoomJoinFacade(requireUser, (roomId, uid, jo
         joinProof
     })
 );
+
+export async function changeRoomNotice(roomId, expectedId, nextId) {
+    const user = requireUser();
+    const roomRef = doc(db, 'rooms', roomId);
+
+    await runTransaction(db, async (transaction) => {
+        const room = (await transaction.get(roomRef)).data();
+        if (room?.ownerId !== user.uid) throw new Error('방장만 공지를 변경할 수 있습니다.');
+        if ((room.pinnedPostId ?? null) !== expectedId) {
+            throw new Error('공지가 변경되었습니다. 현재 공지를 확인해 주세요.');
+        }
+        if (nextId) {
+            const post = await transaction.get(doc(roomRef, 'posts', nextId));
+            if (!post.exists()) throw new Error('삭제된 게시글입니다.');
+        }
+        transaction.update(roomRef, { pinnedPostId: nextId ?? deleteField() });
+    });
+}
 
 export async function deleteRoom(roomId) {
     requireUser();
