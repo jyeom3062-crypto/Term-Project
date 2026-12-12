@@ -1,4 +1,5 @@
 <script setup>
+import { vTabEdges } from '@/directives/tabEdges';
 import OpenPollCount from '@/components/rooms/OpenPollCount.vue';
 import { onAuthStateChanged } from 'firebase/auth';
 import { nextTick, onUnmounted, ref, watch } from 'vue';
@@ -288,7 +289,7 @@ function retry() {
 
             <section class="card">
                 <Tabs v-model:value="activeTab">
-                    <TabList class="overflow-x-auto whitespace-nowrap">
+                    <TabList v-tab-edges class="room-tabs whitespace-nowrap">
                         <Tab value="schedule">
                             <i class="pi pi-calendar mr-2" aria-hidden="true"></i>
                             일정표
@@ -408,3 +409,15 @@ function retry() {
         </template>
     </main>
 </template>
+
+<style scoped>
+.room-tabs :deep(.p-tablist-tab-list) {
+    width: max-content;
+    min-width: 100%;
+}
+
+.room-tabs[data-at-start] :deep(.p-tablist-prev-button),
+.room-tabs[data-at-end] :deep(.p-tablist-next-button) {
+    display: none;
+}
+</style>
