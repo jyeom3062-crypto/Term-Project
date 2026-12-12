@@ -1,4 +1,6 @@
 <script setup>
+import ScheduleTimeFields from './ScheduleTimeFields.vue';
+import { timeLabel } from '@/utils/travelTime.mjs';
 import RoomContent from './RoomContent.vue';
 import {
     createSchedule,
@@ -51,6 +53,7 @@ const form = reactive({
     title: '',
     date: '',
     time: '',
+    endTime: '',
     place: '',
     note: ''
 });
@@ -100,11 +103,12 @@ function startDraft(title, post, candidate) {
         window.alert('일정을 저장한 후 다시 시도해 주세요.');
         return false;
     }
-    if ((form.title || form.time || form.place || form.note || sourcePost.value || sourcePoll.value)
+    if ((form.title || form.time || form.endTime || form.place || form.note || sourcePost.value || sourcePoll.value)
         && !window.confirm('작성 중인 일정을 새 내용으로 교체할까요?')) return false;
 
     form.title = title.slice(0, 80).replace(/[\uD800-\uDBFF]$/, '').trimEnd();
     form.time = '';
+    form.endTime = '';
     form.place = '';
     form.note = '';
     sourcePost.value = post;
@@ -127,7 +131,7 @@ function revealSchedule(id) {
     if (selectedDate.value && target) selectedDate.value = target.date;
 }
 
-defineExpose({ startFromPost, startFromPoll, revealSchedule });
+defineExpose({ startFromPost, startFromPoll, revealSchedule, schedules, loading, listError });
 
 async function submitSchedule() {
     if (saving.value) return;
@@ -148,6 +152,7 @@ async function submitSchedule() {
         // 같은 날짜에 연속해서 일정을 추가하기 편하도록 날짜는 유지한다.
         form.title = '';
         form.time = '';
+        form.endTime = '';
         form.place = '';
         form.note = '';
 
@@ -226,19 +231,7 @@ async function submitSchedule() {
                         />
                     </div>
 
-                    <div>
-                        <label for="schedule-time" class="block mb-2">
-                            시간 *
-                        </label>
-                        <input
-                            id="schedule-time"
-                            v-model="form.time"
-                            type="time"
-                            step="60"
-                            class="w-full rounded-md border border-surface bg-surface-0 dark:bg-surface-950 text-color px-3 py-2"
-                            required
-                        />
-                    </div>
+                    <ScheduleTimeFields v-model:time="form.time" v-model:end-time="form.endTime" />
 
                     <div class="md:col-span-2">
                         <label for="schedule-place" class="block mb-2">
@@ -350,7 +343,7 @@ async function submitSchedule() {
             >
                 <div class="flex flex-wrap items-center gap-3 mb-3">
                     <span class="font-semibold text-primary">
-                        {{ schedule.date }} · {{ schedule.time }}
+                        {{ schedule.date }} · {{ timeLabel(schedule) }}
                     </span>
                     <span
                         v-if="schedule.pending"

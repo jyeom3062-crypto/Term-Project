@@ -252,12 +252,12 @@ service cloud.firestore {
 
             function validSchedule(data) {
                 return data.keys().hasAll([
-                        'title', 'date', 'time', 'place', 'note',
+                        'title', 'date', 'time', 'endTime', 'place', 'note',
                         'createdBy', 'createdAt',
                         'updatedBy', 'updatedAt', 'version'
                     ])
                     && data.keys().hasOnly([
-                        'title', 'date', 'time', 'place', 'note', 'sourcePostId',
+                        'title', 'date', 'time', 'endTime', 'place', 'note', 'sourcePostId',
                         'sourcePollId', 'sourceChoice',
                         'createdBy', 'createdAt',
                         'updatedBy', 'updatedAt', 'version'
@@ -270,10 +270,10 @@ service cloud.firestore {
                     && data.date.matches(
                         '^[1-9][0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'
                     )
-                    && data.time is string
-                    && data.time.matches(
-                        '^([01][0-9]|2[0-3]):[0-5][0-9]$'
-                    )
+                    && data.time is string && data.endTime is string
+                    && data.time.matches('^([01][0-9]|2[0-3]):[0-5]0$')
+                    && data.endTime.matches('^([01][0-9]|2[0-3]):[0-5]0$')
+                    && data.time != data.endTime
                     && data.place is string
                     && data.place.size() <= 100
                     && data.note is string
@@ -320,7 +320,7 @@ service cloud.firestore {
                 && request.resource.data.createdAt == resource.data.createdAt
                 && request.resource.data.diff(resource.data)
                     .affectedKeys().hasOnly([
-                        'title', 'date', 'time', 'place', 'note',
+                        'title', 'date', 'time', 'endTime', 'place', 'note',
                         'updatedBy', 'updatedAt', 'version'
                     ])
                 && request.resource.data.version
