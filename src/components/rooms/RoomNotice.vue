@@ -1,4 +1,5 @@
 <script setup>
+import RoomContent from './RoomContent.vue';
 import { onUnmounted, ref } from 'vue';
 import { subscribeNoticePost } from '@/services/postService';
 
@@ -44,6 +45,6 @@ onUnmounted(unsubscribe);
             <Button v-if="isOwner" type="button" label="고정 해제" severity="secondary"
                 text :disabled="busy" @click="emit('unpin')" />
         </div>
-        <p v-if="expanded && post" class="mt-3 whitespace-pre-wrap break-words">{{ post.content }}</p>
+        <RoomContent v-if="expanded && post" class="mt-3" :text="post.content" :photo="post.photo" />
     </section>
 </template>

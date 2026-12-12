@@ -1,4 +1,5 @@
 <script setup>
+import RoomContent from './RoomContent.vue';
 import PostComments from './PostComments.vue';
 import { onMounted, ref } from 'vue';
 import { getRoomPost } from '@/services/postService';
@@ -27,7 +28,7 @@ onMounted(async () => {
         @update:visible="emit('close')">
         <template v-if="post">
             <h3 class="font-semibold break-words">{{ post.title }}</h3>
-            <p class="mt-3 whitespace-pre-wrap break-words">{{ post.content }}</p>
+            <RoomContent class="mt-3" :text="post.content" :photo="post.photo" />
             <PostComments v-if="currentUid" :room-id="roomId" :post-id="postId" :current-uid="currentUid" />
         </template>
         <p v-else role="status">{{ message }}</p>

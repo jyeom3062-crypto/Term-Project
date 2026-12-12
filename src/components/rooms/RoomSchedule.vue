@@ -1,4 +1,5 @@
 <script setup>
+import RoomContent from './RoomContent.vue';
 import {
     createSchedule,
     subscribeSchedules
@@ -376,12 +377,7 @@ async function submitSchedule() {
                     </a>
                 </p>
 
-                <p
-                    v-if="schedule.note"
-                    class="mt-3 whitespace-pre-wrap break-words"
-                >
-                    {{ schedule.note }}
-                </p>
+                <RoomContent v-if="schedule.note" class="mt-3" :text="schedule.note" />
                 <Button
                     v-if="schedule.sourcePostId"
                     label="원문 게시글 보기"

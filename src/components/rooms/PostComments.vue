@@ -1,10 +1,13 @@
 <script setup>
+import RoomContent from './RoomContent.vue';
+import PhotoTextArea from './PhotoTextArea.vue';
 import { ref, watch } from 'vue';
 import {
     createComment,
     subscribeComments
 } from '@/services/commentService';
 
+const processingPhoto = ref(false);
 const props = defineProps({
     roomId: {
         type: String,
@@ -27,6 +30,7 @@ const listError = ref('');
 const retryCount = ref(0);
 
 const content = ref('');
+const photo = ref('');
 const saving = ref(false);
 const saveError = ref('');
 const successMessage = ref('');
@@ -83,7 +87,7 @@ watch(
 );
 
 async function submitComment() {
-    if (saving.value || loading.value || listError.value) return;
+    if (processingPhoto.value || saving.value || loading.value || listError.value) return;
 
     saving.value = true;
     saveError.value = '';
@@ -93,10 +97,12 @@ async function submitComment() {
         await createComment(
             props.roomId,
             props.postId,
-            content.value
+            content.value,
+            photo.value
         );
 
         content.value = '';
+        photo.value = '';
         successMessage.value = '댓글을 등록했습니다.';
     } catch (error) {
         if (error.code === 'comment/post-deleted') {
@@ -132,7 +138,7 @@ function formatCreatedAt(value) {
             icon="pi pi-comments"
             severity="secondary"
             text
-            :disabled="saving"
+            :disabled="saving || processingPhoto"
             :aria-expanded="expanded"
             :aria-controls="`comments-${postId}`"
             @click="expanded = !expanded"
@@ -194,9 +200,7 @@ function formatCreatedAt(value) {
                                 </span>
                             </div>
 
-                            <p class="whitespace-pre-wrap break-words">
-                                {{ comment.content }}
-                            </p>
+                            <RoomContent :text="comment.content" :photo="comment.photo" />
                         </li>
                     </ul>
                 </template>
@@ -207,16 +211,17 @@ function formatCreatedAt(value) {
                     댓글 작성
                 </label>
 
-                <textarea
+                <PhotoTextArea
+                    v-model:photo="photo"
+                    v-model:processing="processingPhoto"
                     :id="`comment-input-${postId}`"
                     v-model="content"
                     rows="3"
                     maxlength="1000"
-                    required
                     :disabled="saving"
                     placeholder="추천 의견이나 궁금한 점을 남겨 주세요."
                     class="w-full rounded-md border border-surface bg-surface-0 dark:bg-surface-950 text-color px-3 py-2"
-                ></textarea>
+                />
 
                 <div class="flex items-center justify-between gap-3 mt-2">
                     <span class="text-sm text-muted-color">
@@ -228,7 +233,7 @@ function formatCreatedAt(value) {
                         label="댓글 등록"
                         icon="pi pi-send"
                         :loading="saving"
-                        :disabled="saving || loading || !!listError"
+                        :disabled="processingPhoto || saving || loading || !!listError"
                     />
                 </div>
 
