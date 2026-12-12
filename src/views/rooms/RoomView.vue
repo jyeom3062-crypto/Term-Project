@@ -4,6 +4,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { nextTick, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
+import RoomTimetable from '@/components/rooms/RoomTimetable.vue';
 import RoomSchedule from '@/components/rooms/RoomSchedule.vue';
 import { auth } from '@/firebase';
 import { changeRoomNotice, deleteRoom, subscribeRoom } from '@/services/roomService';
@@ -283,10 +284,14 @@ function retry() {
 
             <section class="card">
                 <Tabs v-model:value="activeTab">
-                    <TabList>
+                    <TabList class="overflow-x-auto whitespace-nowrap">
                         <Tab value="schedule">
                             <i class="pi pi-calendar mr-2" aria-hidden="true"></i>
                             일정표
+                        </Tab>
+                        <Tab value="timetable">
+                            <i class="pi pi-table mr-2" aria-hidden="true"></i>
+                            시간표
                         </Tab>
                         <Tab value="posts">
                             <i class="pi pi-comments mr-2" aria-hidden="true"></i>
@@ -302,6 +307,17 @@ function retry() {
                     <TabPanels>
                         <TabPanel value="schedule">
                             <RoomSchedule :destination="room.destination" @linked-polls="linkedPollIds = $event" ref="schedulePanel" :key="room.id" :room-id="room.id" />
+                        </TabPanel>
+
+                        <TabPanel value="timetable">
+                            <p v-if="schedulePanel?.listError" role="alert">{{ schedulePanel.listError }}</p>
+                            <p v-else-if="!schedulePanel || schedulePanel.loading" role="status">일정을 불러오는 중입니다.</p>
+                            <RoomTimetable
+                                v-else-if="activeTab === 'timetable'"
+                                :key="room.id"
+                                :room-id="room.id"
+                                :schedules="schedulePanel.schedules"
+                            />
                         </TabPanel>
 
                         <TabPanel value="posts">

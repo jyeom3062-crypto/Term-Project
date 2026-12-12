@@ -1,8 +1,11 @@
 <script setup>
+import ScheduleTimeFields from './ScheduleTimeFields.vue';
+import { timeOptions } from '@/utils/travelTime.mjs';
 import { reactive, ref } from 'vue';
 import { SingleFlightCommand } from '@/commands/SingleFlightCommand.mjs';
 import { ScheduleEditor } from '@/commands/roomEditor.mjs';
 import {
+    createSchedule,
     updateSchedule,
     deleteSchedule
 } from '@/services/scheduleService';
@@ -20,6 +23,9 @@ const emit = defineEmits(['completed']);
 
 const visible = ref(false);
 const mode = ref('edit');
+const headers = { create: '일정 추가', edit: '일정 수정', delete: '일정 삭제' };
+const labels = { create: '일정 저장', edit: '수정 저장', delete: '삭제' };
+const results = { create: '일정을 저장했습니다.', edit: '일정을 수정했습니다.', delete: '일정을 삭제했습니다.' };
 const target = ref(null);
 const busy = ref(false);
 const blocked = ref(false);
@@ -29,6 +35,7 @@ const form = reactive({
     title: '',
     date: '',
     time: '',
+    endTime: '',
     place: '',
     note: ''
 });
@@ -45,13 +52,15 @@ function open(action, schedule) {
     target.value = {
         id: schedule.id,
         title: schedule.title,
+        originalTime: schedule.endTime ? null : schedule.time,
         version: schedule.version ?? 0
     };
 
     Object.assign(form, {
         title: schedule.title,
         date: schedule.date,
-        time: schedule.time,
+        time: timeOptions.includes(schedule.time) ? schedule.time : '',
+        endTime: schedule.endTime ?? '',
         place: schedule.place,
         note: schedule.note
     });
@@ -71,16 +80,15 @@ async function submitOnce() {
     errorMessage.value = '';
 
     try {
-        await editor.submit(mode.value, props.roomId, target.value, form);
+        if (mode.value === 'create') {
+            await createSchedule(props.roomId, { ...form });
+        } else {
+            await editor.submit(mode.value, props.roomId, target.value, form);
+        }
 
         visible.value = false;
 
-        emit(
-            'completed',
-            mode.value === 'edit'
-                ? '일정을 수정했습니다.'
-                : '일정을 삭제했습니다.'
-        );
+        emit('completed', results[mode.value]);
     } catch (error) {
         if (
             error.code === 'schedule/conflict'
@@ -110,7 +118,7 @@ defineExpose({ open });
 <template>
     <Dialog
         v-model:visible="visible"
-        :header="mode === 'edit' ? '일정 수정' : '일정 삭제'"
+        :header="headers[mode]"
         modal
         :closable="!busy"
         :close-on-escape="!busy"
@@ -119,7 +127,7 @@ defineExpose({ open });
     >
         <form @submit.prevent="submitCommand.execute()">
             <fieldset :disabled="busy" class="border-0 p-0 m-0 min-w-0">
-                <div v-if="mode === 'edit'" class="flex flex-col gap-4">
+                <div v-if="mode !== 'delete'" class="flex flex-col gap-4">
                     <div>
                         <label for="edit-title" class="block mb-2">
                             일정 제목 *
@@ -133,7 +141,10 @@ defineExpose({ open });
                         />
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <p v-if="target.originalTime" class="text-muted-color">
+                        기존 시작 시각은 {{ target.originalTime }}입니다. 10분 단위로 시작과 종료 시각을 확인해 주세요.
+                    </p>
+                    <div class="grid grid-cols-1 gap-4">
                         <div>
                             <label for="edit-date" class="block mb-2">
                                 날짜 *
@@ -149,19 +160,7 @@ defineExpose({ open });
                             />
                         </div>
 
-                        <div>
-                            <label for="edit-time" class="block mb-2">
-                                시간 *
-                            </label>
-                            <input
-                                id="edit-time"
-                                v-model="form.time"
-                                type="time"
-                                step="60"
-                                :class="inputClass"
-                                required
-                            />
-                        </div>
+                        <ScheduleTimeFields v-model:time="form.time" v-model:end-time="form.endTime" />
                     </div>
 
                     <div>
@@ -227,8 +226,8 @@ defineExpose({ open });
                 />
                 <Button
                     type="submit"
-                    :label="mode === 'edit' ? '수정 저장' : '삭제'"
-                    :severity="mode === 'edit' ? 'primary' : 'danger'"
+                    :label="labels[mode]"
+                    :severity="mode === 'delete' ? 'danger' : 'primary'"
                     :loading="busy"
                     :disabled="busy || blocked"
                 />
