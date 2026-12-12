@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkTimeRange, daySegments, timeOptions, timeLabel, layoutDay, segmentsByDate, travelSpan, slotTimes } from '../src/utils/travelTime.mjs';
+import { checkTimeRange, daySegments, timeOptions, timeLabel, layoutDay, segmentsByDate, travelSpan, tripDayIndex, slotTimes } from '../src/utils/travelTime.mjs';
 
 test('24시간의 모든 10분 경계를 허용하고 잘못된 시각과 같은 시각은 거부한다', () => {
     assert.equal(timeOptions.length, 144);
@@ -49,4 +49,21 @@ test('여행 기간에 일정이 비어 있는 날과 마지막 일정의 다음
 
 test('늦은 밤 빈칸 클릭 시 기본 종료 시각을 다음 날로 계산한다', () => {
     assert.deepEqual(slotTimes(1420), { time: '23:40', endTime: '00:40' });
+});
+
+test('하루 보기는 연도 경계와 일정 없는 날을 포함해 여행 시작일부터 계산한다', () => {
+    const span = { first: '2026-12-31', count: 65 };
+    assert.equal(tripDayIndex(span, '2026-12-31'), 0);
+    assert.equal(tripDayIndex(span, '2027-01-01'), 1);
+    assert.equal(tripDayIndex(span, '2027-03-01'), 60);
+    for (const date of ['', '2026-12-30', '2027-02-29', '2027-03-06']) {
+        assert.equal(tripDayIndex(span, date), -1);
+    }
+    assert.equal(tripDayIndex(travelSpan(new Map()), span.first), -1);
+});
+
+test('자정을 넘긴 일정의 다음 날 조각도 선택할 수 있다', () => {
+    const days = segmentsByDate([{ date: '2028-02-28', time: '23:50', endTime: '00:30' }]);
+    assert.equal(tripDayIndex(travelSpan(days), '2028-02-29'), 1);
+    assert.equal(days.get('2028-02-29')[0].end, 30);
 });
