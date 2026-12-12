@@ -4,6 +4,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { nextTick, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
+import RoomExpenses from '@/components/rooms/RoomExpenses.vue';
 import RoomBookings from '@/components/rooms/RoomBookings.vue';
 import RoomNotes from '@/components/rooms/RoomNotes.vue';
 import RoomPacking from '@/components/rooms/RoomPacking.vue';
@@ -300,6 +301,10 @@ function retry() {
                             <i class="pi pi-briefcase mr-2" aria-hidden="true"></i>
                             교통·숙소
                         </Tab>
+                        <Tab value="expenses">
+                            <i class="pi pi-wallet mr-2" aria-hidden="true"></i>
+                            가계부
+                        </Tab>
                         <Tab value="posts">
                             <i class="pi pi-comments mr-2" aria-hidden="true"></i>
                             게시글
@@ -338,6 +343,16 @@ function retry() {
                         <TabPanel value="bookings">
                             <RoomBookings
                                 v-if="activeTab === 'bookings'"
+                                :key="`${room.id}:${currentUid}`"
+                                :room-id="room.id"
+                                :current-uid="currentUid"
+                                :is-owner="room.ownerId === currentUid"
+                            />
+                        </TabPanel>
+
+                        <TabPanel value="expenses">
+                            <RoomExpenses
+                                v-if="activeTab === 'expenses'"
                                 :key="`${room.id}:${currentUid}`"
                                 :room-id="room.id"
                                 :current-uid="currentUid"
