@@ -327,6 +327,27 @@ service cloud.firestore {
         }            
 
         match /rooms/{roomId} {
+            function canChangeNotice() {
+                let after = request.resource.data;
+                let id = after.get('pinnedPostId', '');
+                return resource.data.ownerId == request.auth.uid
+                    && after.diff(resource.data).affectedKeys().hasOnly(['pinnedPostId'])
+                    && (!('pinnedPostId' in after)
+                        || (id is string && id.matches('^[A-Za-z0-9]{20}$')
+                            && existsAfter(/databases/$(database)/documents/rooms/$(roomId)/posts/$(id))));
+            }
+
+            function removingOwnNoticePost() {
+                let id = resource.data.get('pinnedPostId', '');
+                let after = request.resource.data;
+                return id != ''
+                    && request.auth.uid in resource.data.memberIds
+                    && after.diff(resource.data).affectedKeys().hasOnly(['pinnedPostId'])
+                    && !('pinnedPostId' in after)
+                    && get(/databases/$(database)/documents/rooms/$(roomId)/posts/$(id)).data.createdBy == request.auth.uid
+                    && !existsAfter(/databases/$(database)/documents/rooms/$(roomId)/posts/$(id));
+            }
+
             function canDeleteRoom() {
                 let after = request.resource.data;
                 return resource.data.ownerId == request.auth.uid
@@ -370,7 +391,8 @@ service cloud.firestore {
 
             allow update: if signedIn()
                 && !resource.data.keys().hasAny(['deletedAt'])
-                && (canDeleteRoom() || canIssueInvite() || canJoinWithInvite());
+                && (canDeleteRoom() || canIssueInvite() || canJoinWithInvite()
+                    || canChangeNotice() || removingOwnNoticePost());
 
             allow delete: if false;
         }
