@@ -6,7 +6,8 @@ import { useRoute, useRouter } from 'vue-router';
 
 import RoomSchedule from '@/components/rooms/RoomSchedule.vue';
 import { auth } from '@/firebase';
-import { deleteRoom, subscribeRoom } from '@/services/roomService';
+import { changeRoomNotice, deleteRoom, subscribeRoom } from '@/services/roomService';
+import RoomNotice from '@/components/rooms/RoomNotice.vue';
 import RoomPosts from '@/components/rooms/RoomPosts.vue';
 import RoomPolls from '@/components/rooms/RoomPolls.vue';
 
@@ -41,6 +42,31 @@ async function showPollSchedule(id) {
 }
 
 const retryCount = ref(0);
+
+const changingNotice = ref(false);
+
+async function setNotice(postId) {
+    const target = room.value;
+    if (!target || target.ownerId !== currentUid.value || changingNotice.value) return;
+    const previousId = target.pinnedPostId ?? null;
+    if (previousId === postId) return;
+    if (previousId && postId && !window.confirm('현재 공지를 이 게시글로 교체할까요?')) return;
+
+    changingNotice.value = true;
+    try {
+        await changeRoomNotice(target.id, previousId, postId);
+        if (postId && room.value?.id === target.id) {
+            await nextTick();
+            document.getElementById('room-notice')?.focus();
+        }
+    } catch (error) {
+        if (room.value?.id === target.id) {
+            window.alert(error.code ? '공지를 변경하지 못했습니다. 권한과 연결 상태를 확인해 주세요.' : error.message);
+        }
+    } finally {
+        changingNotice.value = false;
+    }
+}
 
 const deleting = ref(false);
 const deleteError = ref('');
@@ -245,6 +271,16 @@ function retry() {
                 />
             </section>
 
+            <RoomNotice
+                v-if="room.pinnedPostId"
+                :key="`${room.id}:${room.pinnedPostId}:${currentUid}`"
+                :room-id="room.id"
+                :post-id="room.pinnedPostId"
+                :is-owner="room.ownerId === currentUid"
+                :busy="changingNotice"
+                @unpin="setNotice(null)"
+            />
+
             <section class="card">
                 <Tabs v-model:value="activeTab">
                     <TabList>
@@ -271,6 +307,10 @@ function retry() {
                         <TabPanel value="posts">
                             <RoomPosts
                                 :key="`${room.id}:${currentUid}`"
+                                :is-owner="room.ownerId === currentUid"
+                                :pinned-post-id="room.pinnedPostId"
+                                :changing-notice="changingNotice"
+                                @pin="setNotice"
                                 @schedule-post="schedulePost"
                                 @candidate-poll="startCandidatePoll"
                                 :room-id="room.id"
