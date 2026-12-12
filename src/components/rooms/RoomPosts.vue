@@ -1,5 +1,6 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
+import { MAX_CANDIDATES, recentCandidateIds } from '@/utils/candidatePoll.mjs';
 import {
     POST_CATEGORIES,
     createPost,
@@ -25,6 +26,7 @@ const props = defineProps({
 const posts = ref([]);
 const emit = defineEmits(['schedule-post', 'candidate-poll', 'pin']);
 const candidateIds = ref([]);
+const recentIds = computed(() => recentCandidateIds(posts.value));
 const candidates = computed(() => candidateIds.value
     .map(id => posts.value.find(post => post.id === id && !post.pending))
     .filter(Boolean));
@@ -258,7 +260,23 @@ function onPostCompleted(message) {
 
         <section v-else aria-label="게시글 목록">
             <div class="flex flex-wrap items-center gap-3 mb-4">
-                <span>투표 후보 {{ candidates.length }} / 5</span>
+                <span aria-live="polite">투표 후보 {{ candidates.length }} / {{ MAX_CANDIDATES }}</span>
+                <Button
+                    type="button"
+                    :label="`최근 ${MAX_CANDIDATES}개 선택`"
+                    severity="secondary"
+                    outlined
+                    :disabled="!recentIds.length"
+                    @click="candidateIds = [...recentIds]"
+                />
+                <Button
+                    type="button"
+                    label="전체 선택 해제"
+                    severity="secondary"
+                    text
+                    :disabled="!candidateIds.length"
+                    @click="candidateIds = []"
+                />
                 <Button type="button" label="선택한 글로 투표 만들기"
                     :disabled="candidates.length < 2" @click="emit('candidate-poll', candidates)" />
             </div>
@@ -302,7 +320,7 @@ function onPostCompleted(message) {
 
                     <label class="flex items-center gap-2 mb-2">
                         <input v-model="candidateIds" type="checkbox" :value="post.id"
-                            :disabled="post.pending || (candidateIds.length >= 5 && !candidateIds.includes(post.id))" />
+                            :disabled="post.pending || (candidateIds.length >= MAX_CANDIDATES && !candidateIds.includes(post.id))" />
                         투표 후보로 선택
                     </label>
                     <h3 class="text-lg font-semibold break-words">
