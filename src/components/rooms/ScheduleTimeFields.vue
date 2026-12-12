@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { DAY, minutes, scheduleEnd, timeOptions } from '@/utils/travelTime.mjs';
+import { DAY, STEP, minutes, scheduleEnd, timeOptions } from '@/utils/travelTime.mjs';
 
 const props = defineProps({ creating: Boolean });
 const time = defineModel('time', { type: String, required: true });
@@ -17,9 +17,14 @@ const selectedMinutes = computed(() => {
     return (minutes(endTime.value) - minutes(time.value) + DAY) % DAY;
 });
 
-function addDuration(value) {
+function canAdjust(value) {
     const total = selectedMinutes.value + value;
-    if (!time.value || total >= DAY) return;
+    return !!time.value && total >= STEP && total < DAY;
+}
+
+function adjustDuration(value) {
+    if (!canAdjust(value)) return;
+    const total = selectedMinutes.value + value;
     duration.value = total;
     endTime.value = scheduleEnd(time.value, total);
 }
@@ -51,11 +56,11 @@ watch(time, start => {
                 <option v-for="value in timeOptions" :key="value" :value="value">{{ value }}</option>
             </select>
         </label>
-        <div v-if="creating" role="group" aria-label="일정 시간 더하기" class="col-span-2 grid grid-cols-3 gap-2">
-            <button v-for="value in [10, 30, 60]" :key="value" type="button"
-                :disabled="!time || selectedMinutes + value >= DAY" @click="addDuration(value)"
+        <div v-if="creating" role="group" aria-label="일정 소요 시간 조절" class="col-span-2 grid grid-cols-3 gap-2">
+            <button v-for="value in [10, 30, 60, -10, -30, -60]" :key="value" type="button"
+                :disabled="!canAdjust(value)" @click="adjustDuration(value)"
                 class="rounded-md border border-surface text-primary py-2 font-medium disabled:opacity-50 disabled:cursor-not-allowed">
-                {{ value === 60 ? '+1시간' : '+' + value + '분' }}
+                {{ value > 0 ? '+' : '−' }}{{ Math.abs(value) === 60 ? '1시간' : Math.abs(value) + '분' }}
             </button>
             <div v-if="time && endTime" class="col-span-3 flex items-center justify-between text-sm">
                 <span aria-live="polite">총 {{ selectedMinutes }}분</span>
