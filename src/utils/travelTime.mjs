@@ -98,6 +98,13 @@ export function travelSpan(days) {
     return { first, count };
 }
 
+// 여행 중 일정이 없는 날도 날짜 선택과 일차 계산에 포함한다.
+export function tripDayIndex(span, date) {
+    if (!span.count || !validDate(date)) return -1;
+    const index = (Date.parse(date) - Date.parse(span.first)) / 86400000;
+    return index >= 0 && index < span.count ? index : -1;
+}
+
 export function slotTimes(start) {
     return { time: clock(start), endTime: clock((start + 60) % DAY) };
 }
