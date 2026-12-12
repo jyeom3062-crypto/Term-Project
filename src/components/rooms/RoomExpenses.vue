@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { orderedExpenses, moveExpense } from '@/utils/expenseOrder.mjs';
 import RoomContent from './RoomContent.vue';
 import { categories, currencies, expenseTotals, money, localDate, amountInput } from '@/utils/expenses.mjs';
 import { changeExpense, createExpense, subscribeExpenses } from '@/services/expenseService';
@@ -18,14 +19,73 @@ const rows = ref([]);
 const totals = computed(() => expenseTotals(rows.value));
 const filter = ref('');
 const sortBy = ref('amount');
-const visible = computed(() => rows.value.filter(row => !filter.value || row.category === filter.value)
-    .sort((a, b) => {
-        if (sortBy.value === 'amount') {
-            const difference = Number(amountInput(b)) - Number(amountInput(a));
-            if (difference) return difference;
-        }
-        return b.date.localeCompare(a.date);
-    }));
+const direction = ref('desc');
+const manualIds = ref([]);
+const orderWarning = ref('');
+const orderKey = computed(() => JSON.stringify(['expenseOrder', props.currentUid, props.roomId, scope.value]));
+const ordered = computed(() => orderedExpenses(rows.value, sortBy.value, direction.value, manualIds.value));
+const visible = computed(() => ordered.value.filter(row => !filter.value || row.category === filter.value));
+const drag = ref(null);
+
+watch(orderKey, key => {
+    drag.value = null;
+    orderWarning.value = '';
+    manualIds.value = [];
+    sortBy.value = 'amount';
+    direction.value = 'desc';
+    try {
+        const saved = JSON.parse(localStorage.getItem(key));
+        if (!saved) return;
+        if (Array.isArray(saved.ids) && saved.ids.every(id => typeof id === 'string')) manualIds.value = saved.ids;
+        if (saved.sortBy === 'manual' && manualIds.value.length) sortBy.value = 'manual';
+        if (saved.sortBy === 'date') sortBy.value = 'date';
+        if (saved.direction === 'asc') direction.value = 'asc';
+    } catch {
+        orderWarning.value = '저장된 정렬 설정을 불러오지 못했어요.';
+    }
+}, { immediate: true });
+
+function rememberOrder() {
+    try {
+        localStorage.setItem(orderKey.value, JSON.stringify({
+            sortBy: sortBy.value, direction: direction.value, ids: manualIds.value
+        }));
+        orderWarning.value = '';
+    } catch {
+        orderWarning.value = '이 브라우저에 순서를 저장할 수 없어 현재 화면에만 적용했어요.';
+    }
+}
+
+function move(from, to) {
+    const next = moveExpense(ordered.value, visible.value, from, to);
+    if (!next) return;
+    manualIds.value = next;
+    sortBy.value = 'manual';
+    rememberOrder();
+}
+
+function startDrag(event, id) {
+    if (!event.isPrimary || event.button !== 0 || visible.value.length < 2) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.value = { pointer: event.pointerId, from: id, to: id };
+}
+
+function trackDrag(event) {
+    if (drag.value?.pointer !== event.pointerId) return;
+    const { clientX, clientY } = event;
+    const target = document.elementFromPoint(clientX, clientY)?.closest('[data-expense-id]');
+    drag.value.to = target?.dataset.expenseId;
+    if (clientY < 48 || clientY > window.innerHeight - 48) window.scrollBy(0, clientY < 48 ? -16 : 16);
+}
+
+function finishDrag(event) {
+    if (drag.value?.pointer !== event.pointerId) return;
+    trackDrag(event);
+    const { from, to } = drag.value;
+    drag.value = null;
+    move(from, to);
+}
+
 const retry = ref(0);
 const loading = ref(true);
 const listError = ref('');
@@ -44,7 +104,7 @@ function message(e) {
 watch([ledger, retry], ([target], previous, onCleanup) => {
     rows.value = [];
     filter.value = '';
-    sortBy.value = 'amount';
+    drag.value = null;
     draft.value = {};
     original.value = null;
     mode.value = '';
@@ -135,15 +195,35 @@ async function save() {
                             <option value="">전체 카테고리</option>
                             <option v-for="(name, key) in categories" :key="key" :value="key">{{ name }}</option>
                         </select>
-                        <select v-model="sortBy" :class="field" style="width:auto" aria-label="내역 정렬">
+                        <select v-model="sortBy" :class="field" style="width:auto" aria-label="내역 정렬" @change="rememberOrder">
                             <option value="amount">금액순</option>
                             <option value="date">날짜순</option>
+                            <option v-if="manualIds.length" value="manual">사용자 지정순</option>
+                        </select>
+                        <select v-if="sortBy !== 'manual'" v-model="direction" :class="field" style="width:auto"
+                            aria-label="정렬 방향" @change="rememberOrder">
+                            <option value="desc">내림차순</option>
+                            <option value="asc">오름차순</option>
                         </select>
                     </div>
                 </div>
+                <p v-if="orderWarning" role="alert" class="text-red-500 mb-2">{{ orderWarning }}</p>
+                <p v-if="visible.length > 1" class="text-muted-color text-sm mb-2">
+                    왼쪽 손잡이를 드래그하거나 손잡이에서 ↑ ↓ 키를 누르면 이 브라우저에 순서가 저장돼요.
+                </p>
                 <p v-if="!visible.length" class="text-muted-color">해당 카테고리에 지출 내역이 없어요.</p>
-                <article v-for="row in visible" :key="row.id" class="border-t border-surface py-3">
+                <article v-for="(row, index) in visible" :key="row.id" :data-expense-id="row.id"
+                    class="border-t border-surface py-3"
+                    :class="{ 'opacity-50': drag?.from === row.id, 'ring-2 ring-primary': drag?.to === row.id && drag.from !== row.id }">
                     <div class="flex flex-wrap items-center gap-2">
+                        <button v-if="visible.length > 1" type="button" class="touch-none select-none cursor-grab active:cursor-grabbing p-2 rounded-lg text-muted-color hover:text-primary"
+                            :aria-label="(index + 1) + '번째 지출 순서 변경'" aria-keyshortcuts="ArrowUp ArrowDown"
+                            @pointerdown="startDrag($event, row.id)" @pointermove="trackDrag" @pointerup="finishDrag"
+                            @lostpointercapture="drag = null" @pointercancel="drag = null"
+                            @keydown.up.prevent="move(row.id, visible[index - 1]?.id)"
+                            @keydown.down.prevent="move(row.id, visible[index + 1]?.id)">
+                            <i class="pi pi-bars" aria-hidden="true"></i>
+                        </button>
                         <span class="text-muted-color">{{ row.date }}</span>
                         <span class="font-semibold text-primary">{{ categories[row.category] }}</span>
                         <small v-if="!personal">{{ row.createdBy === currentUid ? '내가 등록' : '참여자가 등록' }}</small>
