@@ -239,6 +239,50 @@ service cloud.firestore {
                 && resource.data.createdBy == request.auth.uid;
         }
 
+        function expenseMember(roomId) {
+            return signedIn() && request.auth.uid in get(
+                /databases/$(database)/documents/rooms/$(roomId)
+            ).data.memberIds;
+        }
+
+        function validExpense(data) {
+            return data.keys().hasOnly(['category', 'currency', 'amount', 'date', 'note',
+                    'createdBy', 'updatedAt', 'version'])
+                && data.category in ['food', 'transport', 'stay', 'activity', 'shopping', 'supplies', 'other']
+                && data.currency in ['KRW', 'JPY', 'USD', 'EUR', 'CNY', 'TWD', 'HKD', 'VND', 'THB',
+                    'PHP', 'SGD', 'MYR', 'IDR', 'GBP', 'AUD', 'CAD', 'CHF', 'NZD']
+                && data.amount is int && data.amount > 0 && data.amount <= 9007199254740991
+                && data.date is string && data.date.matches('[1-9][0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])')
+                && data.note is string && data.note.size() <= 1000
+                && data.updatedAt == request.time && data.version is int;
+        }
+
+        function newExpense(data) {
+            return validExpense(data) && data.createdBy == request.auth.uid && data.version == 1;
+        }
+
+        function revisedExpense(data, before) {
+            return validExpense(data) && data.createdBy == before.createdBy && data.version == before.version + 1;
+        }
+
+        match /rooms/{roomId}/expenses/{expenseId} {
+            allow read: if expenseMember(roomId);
+            allow create: if expenseMember(roomId) && newExpense(request.resource.data);
+            allow update: if expenseMember(roomId) && revisedExpense(request.resource.data, resource.data);
+            allow delete: if expenseMember(roomId) && (resource.data.createdBy == request.auth.uid
+                || get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerId == request.auth.uid);
+        }
+
+        match /rooms/{roomId}/personal/{uid}/expenses/{expenseId} {
+            function ownLedger() {
+                return expenseMember(roomId) && request.auth.uid == uid;
+            }
+
+            allow read, delete: if ownLedger();
+            allow create: if ownLedger() && newExpense(request.resource.data);
+            allow update: if ownLedger() && revisedExpense(request.resource.data, resource.data);
+        }
+
         match /rooms/{roomId}/bookings/{bookingId} {
             function member() {
                 return signedIn() && request.auth.uid in get(
