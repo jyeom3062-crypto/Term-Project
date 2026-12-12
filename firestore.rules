@@ -239,6 +239,45 @@ service cloud.firestore {
                 && resource.data.createdBy == request.auth.uid;
         }
 
+        match /rooms/{roomId}/packing/{itemId} {
+            function member() {
+                return signedIn() && request.auth.uid in get(
+                    /databases/$(database)/documents/rooms/$(roomId)
+                ).data.memberIds;
+            }
+
+            function canManage() {
+                return resource.data.createdBy == request.auth.uid
+                    || get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerId == request.auth.uid;
+            }
+
+            function validItem(data) {
+                return data.keys().hasOnly(['name', 'category', 'createdBy', 'createdAt', 'packedBy'])
+                    && data.name is string && data.name.size() <= 80
+                    && data.name.matches('.*\\S.*')
+                    && data.category in ['clothes', 'hygiene', 'medicine', 'documents', 'electronics', 'other']
+                    && data.packedBy is map;
+            }
+
+            function ownCheck(after) {
+                let uid = request.auth.uid;
+                return after.diff(resource.data).affectedKeys().hasOnly(['packedBy'])
+                    && after.packedBy.diff(resource.data.packedBy).affectedKeys().hasOnly([uid])
+                    && (!(uid in after.packedBy) || after.packedBy[uid] == true);
+            }
+
+            allow read: if member();
+            allow create: if member() && validItem(request.resource.data)
+                && request.resource.data.createdBy == request.auth.uid
+                && request.resource.data.createdAt == request.time
+                && request.resource.data.packedBy == {};
+            allow update: if member() && validItem(request.resource.data)
+                && (ownCheck(request.resource.data)
+                    || (canManage() && request.resource.data.diff(resource.data)
+                        .affectedKeys().hasOnly(['name', 'category'])));
+            allow delete: if member() && canManage();
+        }
+
         match /rooms/{roomId}/schedules/{scheduleId} {
             function isRoomMember() {
                 return signedIn()
