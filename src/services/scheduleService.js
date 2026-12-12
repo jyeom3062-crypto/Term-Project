@@ -1,4 +1,4 @@
-import { checkTimeRange } from '../utils/travelTime.mjs';
+import { checkTimeRange, scheduleEnd } from '../utils/travelTime.mjs';
 import { toRoomRecord } from '../adapters/firestoreRecord.mjs';
 import {
     addDoc,
@@ -72,7 +72,7 @@ function assertVersion(snapshot, expectedVersion) {
 
 export async function createSchedule(roomId, input) {
     const user = requireUser();
-    const fields = validatedInput(input);
+    const fields = validatedInput({ ...input, endTime: input.endTime || scheduleEnd(input.time) });
 
     const schedules = collection(db, 'rooms', roomId, 'schedules');
     const record = {

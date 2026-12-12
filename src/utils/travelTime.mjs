@@ -105,6 +105,12 @@ export function tripDayIndex(span, date) {
     return index >= 0 && index < span.count ? index : -1;
 }
 
+export function scheduleEnd(time, duration = STEP) {
+    if (!timeOptions.includes(time)) return '';
+    return clock((minutes(time) + duration) % DAY);
+}
+
 export function slotTimes(start) {
-    return { time: clock(start), endTime: clock((start + 60) % DAY) };
+    // Keep the automatic end relative to the start until submission.
+    return { time: clock(start), endTime: '' };
 }
