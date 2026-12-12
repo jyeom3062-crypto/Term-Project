@@ -1,11 +1,12 @@
 <script setup>
 import { computed } from 'vue';
-import { isRoomPhoto, splitLinks } from '@/utils/roomContent.mjs';
+import { roomPhotos, splitLinks } from '@/utils/roomContent.mjs';
 
 const props = defineProps({
     text: { type: String, default: '' },
-    photo: String
+    photo: [String, Array]
 });
+const images = computed(() => roomPhotos(props.photo));
 const parts = computed(() => splitLinks(props.text));
 </script>
 
@@ -18,7 +19,7 @@ const parts = computed(() => splitLinks(props.text));
                 <template v-else>{{ part.text }}</template>
             </template>
         </p>
-        <img v-if="isRoomPhoto(photo)" :src="photo" loading="lazy" alt="첨부 사진"
+        <img v-for="(image, index) in images" :key="index" :src="image" loading="lazy" :alt="'첨부 사진 ' + (index + 1)"
             class="mt-3 max-w-full max-h-96 rounded-lg object-contain" />
     </div>
 </template>

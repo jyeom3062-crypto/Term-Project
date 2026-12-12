@@ -1,4 +1,4 @@
-import { isRoomPhoto } from '../utils/roomContent.mjs';
+import { validRoomPhotos } from '../utils/roomContent.mjs';
 import { toRoomRecord } from '../adapters/firestoreRecord.mjs';
 import {
     addDoc,
@@ -41,7 +41,7 @@ function validatedInput(input) {
         throw new Error('제목을 1~100자로 입력해 주세요.');
     }
 
-    if (input.photo && !isRoomPhoto(input.photo)) throw new Error('첨부 사진을 확인해 주세요.');
+    if (input.photo && !validRoomPhotos(input.photo)) throw new Error('첨부 사진을 확인해 주세요.');
     if ((!content && !input.photo) || content.length > 5000) {
         throw new Error('내용을 5,000자 이내로 입력하거나 사진을 첨부해 주세요.');
     }

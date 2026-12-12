@@ -370,6 +370,7 @@ function onPostCompleted(message) {
                         />
                     </div>
                     <PostComments
+                        v-if="!post.pending || post.createdAt"
                         :room-id="roomId"
                         :post-id="post.id"
                         :current-uid="currentUid"

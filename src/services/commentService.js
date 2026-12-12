@@ -1,4 +1,4 @@
-import { isRoomPhoto } from '../utils/roomContent.mjs';
+import { validRoomPhotos } from '../utils/roomContent.mjs';
 import {
     collection,
     doc,
@@ -21,7 +21,7 @@ export async function createComment(roomId, postId, rawContent, photo = '') {
 
     const content = rawContent.trim();
 
-    if (photo && !isRoomPhoto(photo)) throw new Error('첨부 사진을 확인해 주세요.');
+    if (photo && !validRoomPhotos(photo)) throw new Error('첨부 사진을 확인해 주세요.');
     if ((!content && !photo) || content.length > 1000) {
         throw new Error('댓글을 1,000자 이내로 입력하거나 사진을 첨부해 주세요.');
     }
