@@ -17,8 +17,15 @@ const label = computed(() => personal.value ? '내 지출' : '공금');
 const rows = ref([]);
 const totals = computed(() => expenseTotals(rows.value));
 const filter = ref('');
+const sortBy = ref('amount');
 const visible = computed(() => rows.value.filter(row => !filter.value || row.category === filter.value)
-    .sort((a, b) => b.date.localeCompare(a.date)));
+    .sort((a, b) => {
+        if (sortBy.value === 'amount') {
+            const difference = Number(amountInput(b)) - Number(amountInput(a));
+            if (difference) return difference;
+        }
+        return b.date.localeCompare(a.date);
+    }));
 const retry = ref(0);
 const loading = ref(true);
 const listError = ref('');
@@ -37,6 +44,7 @@ function message(e) {
 watch([ledger, retry], ([target], previous, onCleanup) => {
     rows.value = [];
     filter.value = '';
+    sortBy.value = 'amount';
     draft.value = {};
     original.value = null;
     mode.value = '';
@@ -122,10 +130,16 @@ async function save() {
                 </div>
                 <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
                     <h3 class="font-semibold">지출 내역 · {{ visible.length }}건</h3>
-                    <select v-model="filter" :class="field" style="width:auto" aria-label="내역 카테고리 필터">
-                        <option value="">전체 카테고리</option>
-                        <option v-for="(name, key) in categories" :key="key" :value="key">{{ name }}</option>
-                    </select>
+                    <div class="flex flex-wrap gap-2">
+                        <select v-model="filter" :class="field" style="width:auto" aria-label="내역 카테고리 필터">
+                            <option value="">전체 카테고리</option>
+                            <option v-for="(name, key) in categories" :key="key" :value="key">{{ name }}</option>
+                        </select>
+                        <select v-model="sortBy" :class="field" style="width:auto" aria-label="내역 정렬">
+                            <option value="amount">금액순</option>
+                            <option value="date">날짜순</option>
+                        </select>
+                    </div>
                 </div>
                 <p v-if="!visible.length" class="text-muted-color">해당 카테고리에 지출 내역이 없어요.</p>
                 <article v-for="row in visible" :key="row.id" class="border-t border-surface py-3">
