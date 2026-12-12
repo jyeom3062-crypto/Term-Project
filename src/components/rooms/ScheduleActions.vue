@@ -52,7 +52,7 @@ function open(action, schedule) {
     target.value = {
         id: schedule.id,
         title: schedule.title,
-        originalTime: schedule.endTime ? null : schedule.time,
+        originalTime: action === 'create' || schedule.endTime ? null : schedule.time,
         version: schedule.version ?? 0
     };
 
@@ -160,7 +160,7 @@ defineExpose({ open });
                             />
                         </div>
 
-                        <ScheduleTimeFields v-model:time="form.time" v-model:end-time="form.endTime" />
+                        <ScheduleTimeFields :creating="mode === 'create'" v-model:time="form.time" v-model:end-time="form.endTime" />
                     </div>
 
                     <div>

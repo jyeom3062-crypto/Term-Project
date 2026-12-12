@@ -231,7 +231,7 @@ async function submitSchedule() {
                         />
                     </div>
 
-                    <ScheduleTimeFields v-model:time="form.time" v-model:end-time="form.endTime" />
+                    <ScheduleTimeFields creating v-model:time="form.time" v-model:end-time="form.endTime" />
 
                     <div class="md:col-span-2">
                         <label for="schedule-place" class="block mb-2">
